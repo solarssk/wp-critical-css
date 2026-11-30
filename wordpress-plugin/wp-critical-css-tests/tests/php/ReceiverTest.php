@@ -414,4 +414,65 @@ class WPCCReceiverTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( 'front_page', $response->get_data()['target'] );
 	}
+
+	public function test_translated_homepage_storage_is_independent_and_bounded() {
+		$translated = home_url( '/en/' );
+		$homes      = static function ( $urls ) use ( $translated ) {
+			$urls[] = $translated;
+			return $urls;
+		};
+		add_filter( 'wpcc_front_page_urls', $homes );
+		try {
+			$default = $this->dispatch(
+				WPCC_SHARED_SECRET,
+				array(
+					'url'         => home_url( '/' ),
+					'css_mobile'  => self::CSS_MOBILE_FIXTURE,
+					'css_desktop' => self::CSS_DESKTOP_FIXTURE,
+				)
+			);
+			$this->assertSame( 200, $default->get_status() );
+
+			$response = $this->dispatch(
+				WPCC_SHARED_SECRET,
+				array(
+					'url'         => $translated,
+					'css_mobile'  => 'body{color:green}',
+					'css_desktop' => 'body{color:purple}',
+				)
+			);
+			$this->assertSame( 200, $response->get_status() );
+			$this->assertSame( 'front_page', $response->get_data()['target'] );
+			$prefix = 'wpcc_front_page_css_' . hash( 'sha256', untrailingslashit( $translated ) ) . '_';
+			$this->assertSame( 'body{color:green}', get_option( $prefix . 'mobile' ) );
+			$this->assertSame( 'body{color:purple}', get_option( $prefix . 'desktop' ) );
+			$this->assertNotFalse( get_option( $prefix . 'generated_at' ) );
+
+			$partial = $this->dispatch(
+				WPCC_SHARED_SECRET,
+				array(
+					'url'        => untrailingslashit( $translated ),
+					'css_mobile' => 'body{color:orange}',
+				)
+			);
+			$this->assertSame( 200, $partial->get_status() );
+			$this->assertSame( 'body{color:orange}', get_option( $prefix . 'mobile' ) );
+			$this->assertSame( 'body{color:purple}', get_option( $prefix . 'desktop' ) );
+			$this->assertSame( self::CSS_MOBILE_FIXTURE, get_option( 'wpcc_front_page_css_mobile' ) );
+			$this->assertSame( self::CSS_DESKTOP_FIXTURE, get_option( 'wpcc_front_page_css_desktop' ) );
+
+			$unknown = home_url( '/not-a-configured-home/' );
+			$rejected = $this->dispatch(
+				WPCC_SHARED_SECRET,
+				array(
+					'url'        => $unknown,
+					'css_mobile' => 'a{}',
+				)
+			);
+			$this->assertSame( 404, $rejected->get_status() );
+			$this->assertFalse( get_option( 'wpcc_front_page_css_' . hash( 'sha256', untrailingslashit( $unknown ) ) . '_mobile' ) );
+		} finally {
+			remove_filter( 'wpcc_front_page_urls', $homes );
+		}
+	}
 }

@@ -74,7 +74,18 @@ The receiver checks the secret, applies size and rate limits, strips anything th
 | A published post or page | Post meta: `_wpcc_critical_css_mobile`, `_wpcc_critical_css_desktop`, `_wpcc_critical_css_generated_at` |
 | The homepage | Site options: `wpcc_front_page_css_mobile`, `wpcc_front_page_css_desktop`, `wpcc_front_page_css_generated_at` |
 
-The homepage is stored separately because it is not one post: even when it is a static page, WordPress routes it differently, so the service cannot resolve it to a post ID. The receiver recognises it by comparing the delivered URL with `home_url()`.
+The homepage is stored separately because it is not one post: even when it is a static page, WordPress routes it differently, so the service cannot resolve it to a post ID. The default home retains the existing option names. Each recognised translated home has its own option prefix `wpcc_front_page_css_<sha256-of-home-url>_` (the URL has no trailing slash). It never falls back to another language's CSS; until its own CSS arrives, normal stylesheets load without deferral.
+
+WPML's `wpml_home_url` identifies the current language's homepage. If REST delivery runs in the default language, register the other canonical homepage URLs using the `wpcc_front_page_urls` PHP filter, for example:
+
+```php
+add_filter( 'wpcc_front_page_urls', static function ( $urls ) {
+	$urls[] = home_url( '/en/' );
+	return $urls;
+} );
+```
+
+Use the actual canonical URL(s) for your language configuration (the example assumes a default-language root and an English `/en/` directory). Only trusted configured/current home URLs receive dedicated options. Make sure the generator's sitemap or an authenticated generation request includes each language's homepage. Page-cache invalidation is handled separately by your site/cache integration.
 
 Only published posts and pages are accepted. Attachments, drafts and other post types are refused, and so are archive URLs (tags, categories, authors), which cannot be mapped to a post.
 

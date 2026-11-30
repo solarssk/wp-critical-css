@@ -165,16 +165,17 @@ if ( ! function_exists( 'wpcc_receiver_store_front_page_css' ) ) {
 	 *
 	 * @param string $css_mobile
 	 * @param string $css_desktop
+	 * @param string $prefix Trusted front-page option prefix.
 	 * @return void
 	 */
-	function wpcc_receiver_store_front_page_css( $css_mobile, $css_desktop ) { // NOSONAR php:S100 - see wpcc_receiver_auth_error() above
+	function wpcc_receiver_store_front_page_css( $css_mobile, $css_desktop, $prefix = 'wpcc_front_page_css_' ) { // NOSONAR php:S100 - see wpcc_receiver_auth_error() above
 		if ( '' !== $css_mobile ) {
-			update_option( 'wpcc_front_page_css_mobile', $css_mobile, false );
+			update_option( $prefix . 'mobile', $css_mobile, false );
 		}
 		if ( '' !== $css_desktop ) {
-			update_option( 'wpcc_front_page_css_desktop', $css_desktop, false );
+			update_option( $prefix . 'desktop', $css_desktop, false );
 		}
-		update_option( 'wpcc_front_page_css_generated_at', time(), false );
+		update_option( $prefix . 'generated_at', time(), false );
 	}
 }
 
@@ -228,8 +229,9 @@ function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each 
 	}
 
 	// The homepage is never resolvable via url_to_postid() below, EVEN WHEN it's set to a specific static page (Settings > Reading > "A static page") - front-page routing goes through a separate mechanism (is_front_page()/page_on_front), not the standard rewrite-rule-based URL-to-post lookup every other single post/page uses. When the homepage instead shows the latest-posts index, there was never a single post_id to attach this to in the first place. Confirmed against WP Rocket's own critical-CSS generator, which hits the identical limitation and - rather than trying to force a post_id fit - stores the homepage's CSS entirely separately from any specific post (see wpcc_receiver_store_front_page_css() above).
-	if ( untrailingslashit( $url ) === untrailingslashit( home_url() ) ) {
-		wpcc_receiver_store_front_page_css( $css_mobile, $css_desktop );
+	$front_page_prefix = wpcc_front_page_option_prefix( $url );
+	if ( '' !== $front_page_prefix ) {
+		wpcc_receiver_store_front_page_css( $css_mobile, $css_desktop, $front_page_prefix );
 		return new WP_REST_Response(
 			array(
 				'status' => 'stored',
