@@ -461,7 +461,7 @@ class WPCCReceiverTest extends WP_UnitTestCase {
 			$this->assertSame( self::CSS_MOBILE_FIXTURE, get_option( 'wpcc_front_page_css_mobile' ) );
 			$this->assertSame( self::CSS_DESKTOP_FIXTURE, get_option( 'wpcc_front_page_css_desktop' ) );
 
-			$unknown = home_url( '/not-a-configured-home/' );
+			$unknown  = home_url( '/not-a-configured-home/' );
 			$rejected = $this->dispatch(
 				WPCC_SHARED_SECRET,
 				array(

@@ -196,7 +196,7 @@ if ( ! function_exists( 'wpcc_front_page_option_prefix' ) ) {
 		$additional   = (array) apply_filters( 'wpcc_front_page_urls', array( $current ) );
 		$additional[] = $current;
 		foreach ( $additional as $home ) {
-			if ( is_string( $home ) && '' !== $home && $url === untrailingslashit( $home ) ) {
+			if ( is_string( $home ) && '' !== $home && untrailingslashit( $home ) === $url ) {
 				return 'wpcc_front_page_css_' . hash( 'sha256', $url ) . '_';
 			}
 		}
