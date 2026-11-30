@@ -153,4 +153,33 @@ class WPCCInjectTest extends WP_UnitTestCase {
 		$html = "<link rel='stylesheet' id='theme-style-css' href='https://example.org/style.css' media='all' />\n";
 		$this->assertSame( $html, wpcc_defer_stylesheet( $html, 'theme-style' ) );
 	}
+
+	public function test_translated_homepage_never_falls_back_to_default_css() {
+		update_option( 'show_on_front', 'posts' );
+		update_option( 'wpcc_front_page_css_mobile', 'body{color:red}' );
+		update_option( 'wpcc_front_page_css_desktop', 'body{color:blue}' );
+		$translated = home_url( '/en/' );
+		$this->go_to( home_url( '/' ) );
+		$language_home = static function () use ( $translated ) {
+			return $translated;
+		};
+		add_filter( 'wpml_home_url', $language_home );
+		add_filter( 'wpcc_front_page_urls', '__return_empty_array' );
+		try {
+			$this->assertSame( '', $this->capture_inline_output() );
+			$this->assertArrayNotHasKey( 'wpcc_critical_css_active', $GLOBALS );
+			$prefix = 'wpcc_front_page_css_' . hash( 'sha256', untrailingslashit( $translated ) ) . '_';
+			update_option( $prefix . 'mobile', 'body{color:green}' );
+			update_option( $prefix . 'desktop', 'body{color:purple}' );
+			$output = $this->capture_inline_output();
+			$this->assertStringContainsString( 'body{color:green}', $output );
+			$this->assertStringContainsString( 'body{color:purple}', $output );
+			$this->assertStringNotContainsString( 'body{color:red}', $output );
+			$this->assertStringNotContainsString( 'body{color:blue}', $output );
+			$this->assertTrue( $GLOBALS['wpcc_critical_css_active'] );
+		} finally {
+			remove_filter( 'wpcc_front_page_urls', '__return_empty_array' );
+			remove_filter( 'wpml_home_url', $language_home );
+		}
+	}
 }

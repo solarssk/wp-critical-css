@@ -114,9 +114,9 @@ What a stylesheet reference can be is a URL to fetch, never a file to read: noth
   `url_to_postid()` can only resolve single posts/pages - taxonomy archive
   URLs (tags, categories) always 404 at the receiver, so including them
   would waste a full Puppeteer render (up to 60s per viewport) on a request
-  that's guaranteed to fail. (The homepage is the one URL the receiver
-  does resolve itself, by comparing it with `home_url()`; it stores that CSS as
-  site options.) See the filter in
+  that's guaranteed to fail. (Recognised home URLs are resolved directly by
+  `wpcc_front_page_option_prefix()` and stored as site options. The configured
+  default homepage keeps its legacy keys; translated homes use separate keys.) See the filter in
   `fetchSitemapUrls()` (`service/server.js`) - adjust the pattern if your
   sitemap generator names sub-sitemaps differently.
 - **Only `post` and `page` post types trigger the webhook** by default -

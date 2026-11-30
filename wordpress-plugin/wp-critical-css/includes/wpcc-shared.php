@@ -159,3 +159,48 @@ if ( ! function_exists( 'wpcc_sanitize_css' ) ) {
 		return wpcc_strip_import_statements( $css );
 	}
 }
+
+if ( ! function_exists( 'wpcc_current_front_page_url' ) ) {
+	/**
+	 * The home URL of the current language, including WPML's directory/domain.
+	 *
+	 * @return string
+	 */
+	function wpcc_current_front_page_url() { // NOSONAR php:S100 - see wpcc_css_string_end() above
+		return untrailingslashit( apply_filters( 'wpml_home_url', home_url( '/' ) ) );
+	}
+}
+
+if ( ! function_exists( 'wpcc_front_page_option_prefix' ) ) {
+	/**
+	 * Use legacy options for the site's configured home, and a separate set
+	 * for each explicitly recognised translated home. Never derive new
+	 * option keys from an arbitrary incoming URL.
+	 *
+	 * @param string $url Delivered or current front-page URL.
+	 * @return string Empty for an unrecognised URL.
+	 */
+	function wpcc_front_page_option_prefix( $url ) { // NOSONAR php:S100 - see wpcc_css_string_end() above
+		$url     = untrailingslashit( $url );
+		$default = untrailingslashit( get_option( 'home' ) );
+		$current = wpcc_current_front_page_url();
+
+		// Preserve the legacy key if WordPress adjusts only the home scheme.
+		$default_for_request = untrailingslashit( set_url_scheme( $default, wp_parse_url( $current, PHP_URL_SCHEME ) ) );
+		if ( $url === $default || $url === $default_for_request ) {
+			return 'wpcc_front_page_css_';
+		}
+
+		// Site integrations can register translated home URLs even when the
+		// REST request itself runs in the default language.
+		$additional   = (array) apply_filters( 'wpcc_front_page_urls', array( $current ) );
+		$additional[] = $current;
+		foreach ( $additional as $home ) {
+			if ( is_string( $home ) && '' !== $home && untrailingslashit( $home ) === $url ) {
+				return 'wpcc_front_page_css_' . hash( 'sha256', $url ) . '_';
+			}
+		}
+
+		return '';
+	}
+}
