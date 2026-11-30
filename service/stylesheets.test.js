@@ -14,6 +14,7 @@ import {
 	documentBaseUrl,
 	parseDocument,
 	resolveStylesheetUrl,
+	stripSourceRanges,
 	wrapInMedia,
 } from './stylesheets.js';
 
@@ -934,5 +935,28 @@ describe('parseDocument: exclude previously generated WordPress critical CSS', (
 
 	test('the opt-in path retains the depth guard', QUICK, () => {
 		assert.throws(() => parseDocument('<div>'.repeat(MAX_HTML_DEPTH + 8), options), HtmlTooDeepError);
+	});
+});
+
+describe('stripSourceRanges: validate parsed source offsets', () => {
+	test('sorts disjoint ranges without mutating them and preserves the remaining markup', QUICK, () => {
+		const ranges = [[6, 8], [0, 2], [2, 4]];
+		assert.equal(stripSourceRanges('abcdefghij', ranges), 'efij');
+		assert.deepEqual(ranges, [[6, 8], [0, 2], [2, 4]]);
+		assert.equal(stripSourceRanges('abc', []), 'abc');
+		assert.equal(stripSourceRanges('abc', [[0, 3]]), '');
+	});
+
+	test('refuses inconsistent offsets instead of deleting the wrong markup', QUICK, () => {
+		for (const ranges of [
+			[[0, 3], [2, 4]], // overlapping
+			[[3, 2]], // reversed
+			[[0, 5]], // beyond document
+			[[-1, 2]], // negative
+			[[0.5, 2]], // fractional start
+			[[0, Number.NaN]], // invalid end
+		]) {
+			assert.throws(() => stripSourceRanges('abcd', ranges), /invalid generated CSS source range/);
+		}
 	});
 });

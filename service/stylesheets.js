@@ -401,19 +401,29 @@ export function parseDocument(html, { maxDepth = MAX_HTML_DEPTH, excludeGenerate
 	if (!excludeGeneratedCriticalCss) {
 		return { baseHref, sheets };
 	}
-	// Use parsed source offsets rather than reserializing the entire page or matching HTML with a regex.
-	// Retained markup stays unchanged, including noscript and comments.
+	return { baseHref, sheets, layoutSource: stripSourceRanges(html, generatedRanges) };
+}
+
+/**
+ * Remove parsed source ranges without reserializing the document. Retained
+ * markup stays unchanged, including noscript and comments. Refuse inconsistent
+ * parser offsets rather than silently deleting the wrong part of the page.
+ * @param {string} html original markup
+ * @param {Array<[number, number]>} ranges UTF-16 offsets, end exclusive
+ * @returns {string} markup with only those ranges removed
+ */
+export function stripSourceRanges(html, ranges) {
 	const parts = [];
 	let cursor = 0;
-	for (const [start, end] of generatedRanges.sort((a, b) => a[0] - b[0])) {
-		if (start < cursor || end < start || end > html.length) {
+	for (const [start, end] of ranges.toSorted((a, b) => a[0] - b[0])) {
+		if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < cursor || end < start || end > html.length) {
 			throw new Error('wpcc: invalid generated CSS source range');
 		}
 		parts.push(html.slice(cursor, start));
 		cursor = end;
 	}
 	parts.push(html.slice(cursor));
-	return { baseHref, sheets, layoutSource: parts.join('') };
+	return parts.join('');
 }
 
 /*
