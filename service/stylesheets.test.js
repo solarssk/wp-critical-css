@@ -14,6 +14,7 @@ import {
 	documentBaseUrl,
 	parseDocument,
 	resolveStylesheetUrl,
+	stripSourceRanges,
 	wrapInMedia,
 } from './stylesheets.js';
 
@@ -899,5 +900,63 @@ describe('resolveStylesheetUrl and documentBaseUrl (property)', () => {
 			}),
 			CFG,
 		);
+	});
+});
+
+describe('parseDocument: exclude previously generated WordPress critical CSS', () => {
+	const options = { excludeGeneratedCriticalCss: true };
+	const old = '<style id="wpcc-critical-css">.old{color:red}</style>';
+
+	test('excludes only the generated HTML style and preserves every other byte', QUICK, () => {
+		const rest = '<link rel="stylesheet" href="/screen.css" media="print" onload="this.media=\'all\'">'
+			+ '<link rel="stylesheet" href="/print.css" media="print">'
+			+ '<noscript><link rel="stylesheet" href="/screen.css"></noscript>'
+			+ '<style id="wpcc-critical-css-extra">.keep{color:blue}</style>'
+			+ '<svg><style id="wpcc-critical-css">.svg{fill:red}</style></svg>'
+			+ '<!--' + old + '-->';
+		const html = '<head>' + old + rest + old + '</head>';
+		const clean = '<head>' + rest + '</head>';
+		const parsed = parseDocument(html, options);
+		assert.deepEqual(parsed.sheets, parseDocument(clean).sheets);
+		assert.equal(parsed.layoutSource, clean);
+		assert.ok(parseDocument(html).sheets.some((sheet) => sheet.value === '.old{color:red}'));
+	});
+
+	test('preserves input with no generated style and handles quoted attributes and UTF-16 offsets', QUICK, () => {
+		const html = '<head><style>.other{color:red}</style></head><body>' + String.fromCodePoint(0x1f642) + '</body>';
+		assert.equal(parseDocument(html, options).layoutSource, html);
+		const tagged = '<style data-test="x" ID=\'wpcc-critical-css\'>.old{}</style>';
+		assert.equal(parseDocument(html + tagged, options).layoutSource, html);
+	});
+
+	test('refuses an unclosed generated style instead of discarding the rest of the page', QUICK, () => {
+		assert.throws(() => parseDocument('<style id="wpcc-critical-css">.old{}', options), /unclosed generated critical CSS style/);
+	});
+
+	test('the opt-in path retains the depth guard', QUICK, () => {
+		assert.throws(() => parseDocument('<div>'.repeat(MAX_HTML_DEPTH + 8), options), HtmlTooDeepError);
+	});
+});
+
+describe('stripSourceRanges: validate parsed source offsets', () => {
+	test('sorts disjoint ranges without mutating them and preserves the remaining markup', QUICK, () => {
+		const ranges = [[6, 8], [0, 2], [2, 4]];
+		assert.equal(stripSourceRanges('abcdefghij', ranges), 'efij');
+		assert.deepEqual(ranges, [[6, 8], [0, 2], [2, 4]]);
+		assert.equal(stripSourceRanges('abc', []), 'abc');
+		assert.equal(stripSourceRanges('abc', [[0, 3]]), '');
+	});
+
+	test('refuses inconsistent offsets instead of deleting the wrong markup', QUICK, () => {
+		for (const ranges of [
+			[[0, 3], [2, 4]], // overlapping
+			[[3, 2]], // reversed
+			[[0, 5]], // beyond document
+			[[-1, 2]], // negative
+			[[0.5, 2]], // fractional start
+			[[0, Number.NaN]], // invalid end
+		]) {
+			assert.throws(() => stripSourceRanges('abcd', ranges), /invalid generated CSS source range/);
+		}
 	});
 });

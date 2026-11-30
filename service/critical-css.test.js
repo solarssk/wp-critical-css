@@ -2438,3 +2438,41 @@ describe('the taxonomy', () => {
 		}
 	});
 });
+
+describe('loadDocument: previous generated CSS is not render input', () => {
+	const head = '<html><head><style>.fresh{color:blue}</style>';
+	const tail = '</head><body><p class="fresh">hello</p></body></html>';
+	const withOld = (css) => head + '<style id="wpcc-critical-css">' + css + '</style>' + tail;
+
+	test('stylesheet input and layout match the clean document across regeneration', QUICK, async () => {
+		const clean = await loadDocument({ html: head + tail });
+		const old = await loadDocument({ html: withOld('.old{color:red}') });
+		const regenerated = await loadDocument({ html: withOld('.fresh{color:#00f}') });
+		try {
+			assert.equal(old.cssString, clean.cssString);
+			assert.equal(old.layoutHtml, clean.layoutHtml);
+			assert.equal(regenerated.cssString, clean.cssString);
+			assert.equal(regenerated.layoutHtml, clean.layoutHtml);
+			assert.equal(old.html, withOld('.old{color:red}'));
+		} finally {
+			clean.dispose();
+			old.dispose();
+			regenerated.dispose();
+		}
+	});
+
+	test('both viewport renders receive clean CSS and layout, not the previous output', QUICK, async () => {
+		const output = await generateCriticalCss({
+			html: withOld('.old{color:red}'),
+			viewports: [{ dimension: { width: 412, height: 915 } }, { dimension: { width: 1280, height: 800 } }],
+			penthouseImpl: async (options) => {
+				assert.ok(options.cssString.includes('.fresh'));
+				assert.ok(!options.cssString.includes('.old'));
+				assert.ok(!(await readFile(new URL(options.url), 'utf8')).includes('wpcc-critical-css'));
+				return options.cssString;
+			},
+		});
+		assert.equal(output.length, 2);
+		assert.ok(output.every((css) => css.includes('.fresh') && !css.includes('.old')));
+	});
+});

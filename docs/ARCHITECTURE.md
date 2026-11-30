@@ -86,7 +86,7 @@ The service does not hand a URL to a library and wait: it loads the page and its
 In order:
 
 1. Fetch the page. Anything but a 2xx answer, a content type that is not HTML or XHTML, or a redirect off `ALLOWED_HOSTNAME` fails the job.
-2. Parse it and discover its stylesheets (`<link rel="stylesheet">`, `<link rel="preload" as="style">`, `<style>`, `data:` links) the way the `critical` package did, in document order.
+2. Parse it and discover its stylesheets (`<link rel="stylesheet">`, `<link rel="preload" as="style">`, `<style>`, `data:` links) in document order. The plugin's previously generated HTML `<style id="wpcc-critical-css">` is excluded from discovery and from the layout copy, so regeneration measures the source styles rather than its own previous output.
 3. Fetch the stylesheets one after the other. One that cannot be loaded fails the job when it is on the page's own host, because critical CSS that silently lacks the owner's own rules is worse than none, and is skipped with a warning when it is on another host (a CDN, a font service).
 4. Rewrite each stylesheet's `url()`s, join the sheets, and write a copy of the page with the CSS injected to a private temporary directory (`mkdtemp`, removed in a `finally`, one per viewport).
 5. Penthouse lays that copy out in the guarded Chrome for each viewport, the project's media-query pruning (`stripInapplicableMediaQueries()`) runs over its output, and `clean-css` minifies it (told not to inline `@import`, so it reads no file).
