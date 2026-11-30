@@ -49,6 +49,39 @@ if ( ! function_exists( 'wpcc_schedule_notify' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wpcc_webhook_permalink' ) ) {
+	/**
+	 * WP-Cron runs outside the editor's language context. WPML can resolve
+	 * get_permalink() to a different translation unless the post's own
+	 * language is active. Without WPML these filters return null.
+	 *
+	 * @param int $post_id
+	 * @return string|false
+	 */
+	function wpcc_webhook_permalink( $post_id ) { // NOSONAR php:S100 - WordPress Coding Standards mandate snake_case.
+		$previous = apply_filters( 'wpml_current_language', null );
+		$language = apply_filters(
+			'wpml_element_language_code',
+			null,
+			array(
+				'element_id'   => $post_id,
+				'element_type' => get_post_type( $post_id ),
+			)
+		);
+
+		if ( ! is_string( $previous ) || '' === $previous || ! is_string( $language ) || '' === $language || $previous === $language ) {
+			return get_permalink( $post_id );
+		}
+
+		do_action( 'wpml_switch_language', $language );
+		try {
+			return get_permalink( $post_id );
+		} finally {
+			do_action( 'wpml_switch_language', $previous );
+		}
+	}
+}
+
 if ( ! function_exists( 'wpcc_send_webhook' ) ) {
 	/**
 	 * Runs on a separate WP-Cron-spawned request, never on the editor's own save/publish request.
@@ -62,7 +95,7 @@ if ( ! function_exists( 'wpcc_send_webhook' ) ) {
 			return;
 		}
 
-		$permalink = get_permalink( $post_id );
+		$permalink = wpcc_webhook_permalink( $post_id );
 
 		if ( ! $permalink ) {
 			return;

@@ -121,7 +121,9 @@ What a stylesheet reference can be is a URL to fetch, never a file to read: noth
   sitemap generator names sub-sitemaps differently.
 - **Only `post` and `page` post types trigger the webhook** by default -
   matches the `in_array()` check in `wpcc-trigger.php`. Extend it if other
-  post types need this too.
+  post types need this too. The cron callback resolves the permalink in the
+  post's own WPML language, then restores the previous language before sending
+  the webhook. Sites without WPML keep the ordinary `get_permalink()` path.
 - **`WPCC_BREAKPOINT` (782px, in `wpcc-inject.php`)** matches WordPress
   core's own mobile/desktop admin-bar breakpoint by default - tune it if
   your theme's real breakpoint differs.
