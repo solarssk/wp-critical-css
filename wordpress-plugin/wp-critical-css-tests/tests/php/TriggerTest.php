@@ -199,25 +199,25 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 			)
 		);
 
-		$language = 'pl';
-		$switches = array();
-		$sent     = array();
-		$types    = array();
-		$current  = static function () use ( &$language ) {
+		$language  = 'pl';
+		$switches  = array();
+		$sent      = array();
+		$types     = array();
+		$current   = static function () use ( &$language ) {
 			return $language;
 		};
-		$target   = static function ( $value, $element ) use ( $post_id, $page_id, &$types ) {
+		$target    = static function ( $value, $element ) use ( $post_id, $page_id, &$types ) {
 			$types[] = $element['element_type'];
 			if ( in_array( (int) $element['element_id'], array( $post_id, $page_id ), true ) ) {
 				return 'en';
 			}
 			return $value;
 		};
-		$switch   = static function ( $next ) use ( &$language, &$switches ) {
+		$switch    = static function ( $next ) use ( &$language, &$switches ) {
 			$language   = $next;
 			$switches[] = $next;
 		};
-		$permalink = static function ( $url ) use ( &$language ) {
+		$permalink = static function () use ( &$language ) {
 			return home_url( '/' . $language . '/article/' );
 		};
 		$capture   = static function ( $preempt, $args ) use ( &$sent, &$language ) { // NOSONAR php:S1172 - $preempt is part of the filter signature.
@@ -228,8 +228,8 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 		add_filter( 'wpml_current_language', $current );
 		add_filter( 'wpml_element_language_code', $target, 10, 2 );
 		add_action( 'wpml_switch_language', $switch );
-		add_filter( 'post_link', $permalink );
-		add_filter( 'page_link', $permalink );
+		add_filter( 'post_link', $permalink, 10, 0 );
+		add_filter( 'page_link', $permalink, 10, 0 );
 		add_filter( 'pre_http_request', $capture, 10, 2 );
 		try {
 			do_action( 'wpcc_dispatch_webhook', $post_id );
