@@ -34,7 +34,7 @@ define( 'WPCC_SHARED_SECRET', '<same value as SHARED_SECRET in .env>' );
 
 Pick one:
 
-- **Pull the published image** (the usual choice). It is published to both registries under the same tags: `latest`, the full version (`X.Y.Z`), the minor version (`X.Y`) and a short commit hash.
+- **Pull the published image** (the usual choice). It is published to both registries under the same tags: `latest`, the full version (`X.Y.Z`) and the minor version (`X.Y`). New releases no longer add a short commit-hash tag. Digest references and provenance artifacts remain available; entries named `sha256-...` may store provenance and must not be removed just because they look like hashes.
 
   ```bash
   docker pull ghcr.io/solarssk/wp-critical-css:latest
