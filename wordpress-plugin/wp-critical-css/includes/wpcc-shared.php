@@ -193,8 +193,9 @@ if ( ! function_exists( 'wpcc_front_page_option_prefix' ) ) {
 
 		// Site integrations can register translated home URLs even when the
 		// REST request itself runs in the default language.
-		$additional = apply_filters( 'wpcc_front_page_urls', array( $current ) );
-		foreach ( (array) $additional as $home ) {
+		$additional   = (array) apply_filters( 'wpcc_front_page_urls', array( $current ) );
+		$additional[] = $current;
+		foreach ( $additional as $home ) {
 			if ( is_string( $home ) && '' !== $home && $url === untrailingslashit( $home ) ) {
 				return 'wpcc_front_page_css_' . hash( 'sha256', $url ) . '_';
 			}

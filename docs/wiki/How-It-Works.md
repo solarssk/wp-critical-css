@@ -80,7 +80,7 @@ WPML's `wpml_home_url` identifies the current language's homepage. If REST deliv
 
 ```php
 add_filter( 'wpcc_front_page_urls', static function ( $urls ) {
-	$urls[] = home_url( '/en/' );
+	$urls[] = 'https://example.com/en/';
 	return $urls;
 } );
 ```

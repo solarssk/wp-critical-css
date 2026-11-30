@@ -164,6 +164,7 @@ class WPCCInjectTest extends WP_UnitTestCase {
 			return $translated;
 		};
 		add_filter( 'wpml_home_url', $language_home );
+		add_filter( 'wpcc_front_page_urls', '__return_empty_array' );
 		try {
 			$this->assertSame( '', $this->capture_inline_output() );
 			$this->assertArrayNotHasKey( 'wpcc_critical_css_active', $GLOBALS );
@@ -177,6 +178,7 @@ class WPCCInjectTest extends WP_UnitTestCase {
 			$this->assertStringNotContainsString( 'body{color:blue}', $output );
 			$this->assertTrue( $GLOBALS['wpcc_critical_css_active'] );
 		} finally {
+			remove_filter( 'wpcc_front_page_urls', '__return_empty_array' );
 			remove_filter( 'wpml_home_url', $language_home );
 		}
 	}
