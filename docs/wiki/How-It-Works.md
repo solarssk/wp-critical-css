@@ -29,7 +29,7 @@ flowchart LR
 
 ## Two ways a page gets queued
 
-- **When you save it (fast path).** Publishing or updating a `post` or a `page` schedules a WP-Cron event. A separate WP-Cron request then asks the service to render the page, so the editor's own save is never delayed by a network call (and the render is not instant). On a site that sets `DISABLE_WP_CRON` without a system cron, that event never runs. Autosaves, revisions, drafts and other post types are ignored.
+- **When you save it (fast path).** Publishing or updating a `post` or a `page` schedules a WP-Cron event. A separate WP-Cron request then asks the service to render the page, so the editor's own save is never delayed by a network call (and the render is not instant). On a site that sets `DISABLE_WP_CRON` without a system cron, that event never runs. Autosaves, revisions, drafts and other post types are ignored. On WPML sites the scheduled callback resolves the URL in the saved post's own language rather than the cron request's default language, and restores the previous context before notifying the service.
 - **The daily sweep (safety net).** At 03:00 by default the service reads your sitemap and queues every post and page in it. It catches anything the fast path missed: a restart, a manual database edit, content that existed before you installed the plugin.
 
 Both feed the same queue. It is in memory, holds each URL once (a second request for a queued URL answers `already queued`), and has a ceiling (`MAX_QUEUE_LENGTH`). A restart empties it; the next sweep or save queues the page again. The plugin does not wait for the service's answer, so a save that arrives while the queue is full is dropped (the service logs it) until the next save or sweep.

@@ -189,4 +189,109 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 
 		$this->assertFalse( $called );
 	}
+
+	public function test_cron_webhook_uses_post_language_and_restores_context() {
+		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$page_id = self::factory()->post->create(
+			array(
+				'post_status' => 'publish',
+				'post_type'   => 'page',
+			)
+		);
+
+		$language  = 'pl';
+		$switches  = array();
+		$sent      = array();
+		$types     = array();
+		$current   = static function () use ( &$language ) {
+			return $language;
+		};
+		$target    = static function ( $value, $element ) use ( $post_id, $page_id, &$types ) {
+			$types[] = $element['element_type'];
+			if ( in_array( (int) $element['element_id'], array( $post_id, $page_id ), true ) ) {
+				return 'en';
+			}
+			return $value;
+		};
+		$switch    = static function ( $next ) use ( &$language, &$switches ) {
+			$language   = $next;
+			$switches[] = $next;
+		};
+		$permalink = static function () use ( &$language ) {
+			return home_url( '/' . $language . '/article/' );
+		};
+		$capture   = static function ( $preempt, $args ) use ( &$sent, &$language ) { // NOSONAR php:S1172 - $preempt is part of the filter signature.
+			$sent[] = array( json_decode( $args['body'], true )['url'], $language );
+			return array( 'response' => array( 'code' => 202 ) );
+		};
+
+		add_filter( 'wpml_current_language', $current );
+		add_filter( 'wpml_element_language_code', $target, 10, 2 );
+		add_action( 'wpml_switch_language', $switch );
+		add_filter( 'post_link', $permalink, 10, 0 );
+		add_filter( 'page_link', $permalink, 10, 0 );
+		add_filter( 'pre_http_request', $capture, 10, 2 );
+		try {
+			do_action( 'wpcc_dispatch_webhook', $post_id );
+			do_action( 'wpcc_dispatch_webhook', $page_id );
+			$this->assertSame(
+				array(
+					array( home_url( '/en/article/' ), 'pl' ),
+					array( home_url( '/en/article/' ), 'pl' ),
+				),
+				$sent
+			);
+			$this->assertSame( array( 'post', 'page' ), $types );
+			$this->assertSame( array( 'en', 'pl', 'en', 'pl' ), $switches );
+			$this->assertSame( 'pl', $language );
+
+			$language = 'en';
+			do_action( 'wpcc_dispatch_webhook', $post_id );
+			$this->assertSame( array( home_url( '/en/article/' ), 'en' ), $sent[2] );
+			$this->assertCount( 4, $switches );
+			$this->assertCount( 3, $sent );
+		} finally {
+			remove_filter( 'wpml_current_language', $current );
+			remove_filter( 'wpml_element_language_code', $target, 10 );
+			remove_action( 'wpml_switch_language', $switch );
+			remove_filter( 'post_link', $permalink );
+			remove_filter( 'page_link', $permalink );
+			remove_filter( 'pre_http_request', $capture, 10 );
+		}
+	}
+
+	public function test_webhook_permalink_restores_language_when_lookup_throws() {
+		$post_id  = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$language = 'pl';
+		$current  = static function () use ( &$language ) {
+			return $language;
+		};
+		$target   = static function () {
+			return 'en';
+		};
+		$switch   = static function ( $next ) use ( &$language ) {
+			$language = $next;
+		};
+		$fail     = static function () {
+			throw new RuntimeException( 'permalink lookup failed' );
+		};
+		add_filter( 'wpml_current_language', $current );
+		add_filter( 'wpml_element_language_code', $target );
+		add_action( 'wpml_switch_language', $switch );
+		add_filter( 'post_link', $fail );
+		try {
+			try {
+				wpcc_webhook_permalink( $post_id );
+				$this->fail( 'Expected permalink lookup to throw.' );
+			} catch ( RuntimeException $error ) {
+				$this->assertSame( 'permalink lookup failed', $error->getMessage() );
+				$this->assertSame( 'pl', $language );
+			}
+		} finally {
+			remove_filter( 'wpml_current_language', $current );
+			remove_filter( 'wpml_element_language_code', $target );
+			remove_action( 'wpml_switch_language', $switch );
+			remove_filter( 'post_link', $fail );
+		}
+	}
 }
