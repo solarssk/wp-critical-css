@@ -223,15 +223,26 @@ function baseHrefOf(node) {
  * among the children) and <noscript> is not entered: with scripting enabled,
  * which is parse5's and cheerio's default, its content is text.
  */
-function scan(document) {
+function scan(document, excludeGeneratedCriticalCss = false) {
 	const found = [];
+	const generatedRanges = [];
 	let baseHref;
 	const pending = [document];
 	while (pending.length > 0) {
 		const node = pending.pop();
 		const source = stylesheetSource(node);
 		if (source !== undefined) {
-			found.push({ element: node, ...source });
+			// The plugin's previous output is not an authoritative stylesheet. Remove it
+			// from the layout copy too, or it can still influence the next render.
+			if (excludeGeneratedCriticalCss && node.nodeName === 'style' && node.namespaceURI === htmlSpec.NS.HTML && attributeOf(node, 'id') === 'wpcc-critical-css') {
+				const location = node.sourceCodeLocation;
+				if (!location?.endTag) {
+					throw new Error('wpcc: unclosed generated critical CSS style');
+				}
+				generatedRanges.push([location.startOffset, location.endOffset]);
+			} else {
+				found.push({ element: node, ...source });
+			}
 		}
 		baseHref ??= baseHrefOf(node);
 		// children are pushed last-first so they come off the stack first-first (a loop, not a spread: a spread of a huge array overflows the stack)
@@ -240,7 +251,7 @@ function scan(document) {
 			pending.push(children[index]);
 		}
 	}
-	return { found, baseHref };
+	return { found, baseHref, generatedRanges };
 }
 
 /**
@@ -361,7 +372,8 @@ function decodeDataUri(uri) {
  * @param {object} [options]
  * @param {number} [options.maxDepth] nesting limit, MAX_HTML_DEPTH unless a test needs to prove that the walk itself
  *   (not just the limit in front of it) survives a depth that would overflow a recursive one
- * @returns {{ baseHref: string|undefined, sheets: Array<{ kind: 'link'|'inline', value: string, media: string }> }}
+ * @param {boolean} [options.excludeGeneratedCriticalCss] exclude the WordPress plugin's own inline output and return the original markup minus those exact style elements
+ * @returns {{ baseHref: string|undefined, sheets: Array<{ kind: 'link'|'inline', value: string, media: string }>, layoutSource?: string }}
  *   `baseHref` is the value of the first <base href> of the document as
  *   written (maybe the empty string), undefined when there is none; a link's
  *   `value` is its href as written (entities decoded, not trimmed), an
@@ -370,8 +382,8 @@ function decodeDataUri(uri) {
  * @throws {HtmlTooComplexError} the markup is misnested enough to make the parser exceed MAX_REPARENTING_WORK
  * @throws {MalformedDataUriError} a `data:` link has no comma
  */
-export function parseDocument(html, { maxDepth = MAX_HTML_DEPTH } = {}) {
-	const { found, baseHref } = scan(parse(html, { treeAdapter: createBoundedTreeAdapter(maxDepth) }));
+export function parseDocument(html, { maxDepth = MAX_HTML_DEPTH, excludeGeneratedCriticalCss = false } = {}) {
+	const { found, baseHref, generatedRanges } = scan(parse(html, { treeAdapter: createBoundedTreeAdapter(maxDepth), sourceCodeLocationInfo: excludeGeneratedCriticalCss }), excludeGeneratedCriticalCss);
 	const seen = new Set();
 	const sheets = [];
 	for (const { element, kind, value } of found) {
@@ -386,7 +398,22 @@ export function parseDocument(html, { maxDepth = MAX_HTML_DEPTH } = {}) {
 			sheets.push(sheet);
 		}
 	}
-	return { baseHref, sheets };
+	if (!excludeGeneratedCriticalCss) {
+		return { baseHref, sheets };
+	}
+	// Use parsed source offsets rather than reserializing the entire page or matching HTML with a regex.
+	// Retained markup stays unchanged, including noscript and comments.
+	const parts = [];
+	let cursor = 0;
+	for (const [start, end] of generatedRanges.sort((a, b) => a[0] - b[0])) {
+		if (start < cursor || end < start || end > html.length) {
+			throw new Error('wpcc: invalid generated CSS source range');
+		}
+		parts.push(html.slice(cursor, start));
+		cursor = end;
+	}
+	parts.push(html.slice(cursor));
+	return { baseHref, sheets, layoutSource: parts.join('') };
 }
 
 /*

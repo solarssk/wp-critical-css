@@ -464,7 +464,7 @@ export async function loadDocument({ url, html, fetcher, limits, log = console, 
 	}
 
 	const virtualPath = docUrl ? virtualPathOf(docUrl) : '';
-	const { baseHref, sheets } = parseDocument(pageHtml);
+	const { baseHref, sheets, layoutSource } = parseDocument(pageHtml, { excludeGeneratedCriticalCss: true });
 	if (sheets.length > effective.maxSheets) {
 		throw new DocumentLoadError('TOO_MANY_STYLESHEETS', `wpcc: the page has ${sheets.length} stylesheets, more than the ${effective.maxSheets} that are loaded`);
 	}
@@ -476,7 +476,7 @@ export async function loadDocument({ url, html, fetcher, limits, log = console, 
 		docUrl,
 		virtualPath,
 		cssString,
-		layoutHtml: cssString ? buildLayoutHtml(pageHtml, cssString, effective.layoutBytes) : undefined,
+		layoutHtml: cssString ? buildLayoutHtml(layoutSource, cssString, effective.layoutBytes) : undefined,
 		dispose() {
 			disposed.add(doc);
 		},
