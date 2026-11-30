@@ -84,6 +84,12 @@ ENV UV_THREADPOOL_SIZE=16
 #   libpng16-16  - libfreetype6/libcairo2 (-> Chrome's rendering) depend on it;
 #                  only libpng-dev is purged below (Trivy: CVE-2026-46675,
 #                  fixed in 1.6.39-2+deb12u6)
+#   libcups2, librsvg2-2, librsvg2-common - Chrome/GTK system libraries;
+#                  DLA-4952-1 and DLA-4936-1
+#   libpam0g, libpam-modules, libpam-modules-bin, libpam-runtime - base
+#                  authentication packages, DLA-4941-1
+#   libzstd1, zlib1g - compression libraries used by the base system;
+#                  DLA-4946-1 and DLA-4951-1
 #   libssl3      - libkrb5-3 (-> libgssapi-krb5-2 -> Chrome) Depends on it.
 #                  wget itself links GnuTLS, not OpenSSL.
 #   openssl      - ca-certificates Depends on it
@@ -172,10 +178,11 @@ ENV UV_THREADPOOL_SIZE=16
 ARG APT_REFRESH
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends --only-upgrade \
-		apt ca-certificates libapt-pkg6.0 libbrotli1 libexpat1 liblzma5 \
-		libpcre2-8-0 libpng16-16 libsasl2-2 libsasl2-modules-db \
-		libssl3 openssl \
-		perl-base tzdata xz-utils \
+		apt ca-certificates libapt-pkg6.0 libbrotli1 libcups2 libexpat1 liblzma5 \
+		libpam-modules libpam-modules-bin libpam-runtime libpam0g \
+		libpcre2-8-0 libpng16-16 librsvg2-2 librsvg2-common libsasl2-2 libsasl2-modules-db \
+		libssl3 libzstd1 openssl \
+		perl-base tzdata xz-utils zlib1g \
 	&& apt-get purge -y --auto-remove \
 		libpq5 libpq-dev libexpat1-dev \
 		subversion libsvn1 libserf-1-1 libaprutil1 \
@@ -186,6 +193,8 @@ RUN apt-get update \
 		libssl-dev libwebp-dev libxml2-dev libxslt1-dev libyaml-dev zlib1g-dev \
 		imagemagick \
 		git mercurial openssh-client curl libcurl4 libcurl3-gnutls \
+	&& dpkg-query -W -f='${db:Status-Status}\t${source:Package}\t${binary:Package}\t${Version}\n' \
+		| awk '$1 == "installed" && $2 ~ /^(cups|librsvg|libzstd|pam|zlib)$/ { print $3, $4 }' \
 	&& rm -rf /var/lib/apt/lists/*
 
 # Chrome. Pinned HERE, to Chrome for Testing's Stable channel
