@@ -151,6 +151,7 @@ jobs:
           file: ./service/Dockerfile
           push: false
           load: true
+          platforms: linux/amd64
           tags: ghcr.io/${{ github.repository }}:ci-scan
           build-args: |
             APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
@@ -237,26 +238,44 @@ jobs:
           context: ./service
           file: ./service/Dockerfile
           push: true
+          platforms: linux/amd64
+          # In-index attestations make BuildKit publish an image index and extra
+          # manifests. GitHub records signed provenance for this digest below.
+          provenance: false
+          sbom: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           # Must stay identical to the scan build's (see the comment above "Build image for scanning"): same value, same layers - the pushed image is the one that was scanned and rendered.
           build-args: |
             APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
 
-      # GHCR only, deliberately - the digest itself is identical on both
-      # registries (same build, same manifest, pushed twice), but GitHub's
-      # native attestation viewing/verification UI and OCI-referrers
-      # support are specific to GHCR; Docker Hub has no equivalent surface
-      # for this today. Anyone who wants to verify provenance can still do
-      # so against the ghcr.io copy regardless of which registry they
-      # pulled the image from, since it's the same digest either way.
+      # Both registries receive the same manifest digest. Register its signed
+      # provenance in GitHub without publishing a referrer index to GHCR.
       - name: Attest build provenance
         if: steps.resolve.outputs.publish == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
+          push-to-registry: false
+
+      - name: Verify single image manifest in both registries
+        if: steps.resolve.outputs.publish == 'true'
+        env:
+          IMAGE: ${{ github.repository }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for registry in ghcr.io docker.io; do
+            ref="$registry/$IMAGE@$DIGEST"
+            docker buildx imagetools inspect --raw "$ref" | jq -e '
+              .schemaVersion == 2 and
+              (.config | type == "object") and
+              (.layers | type == "array") and
+              (has("manifests") | not)
+            ' >/dev/null
+            echo "Verified single image manifest: $ref"
+          done
 
       # Creates the GitHub Release if this is the first of this repo's workflows to finish for the tag, or just attaches the SBOM if publish-plugin.yml's own zip-upload step already created it. Title and notes come from the curated .github/release-notes/ files verified above, not --generate-notes's raw PR-title changelog - --latest is explicit because GitHub only auto-assigns the "Latest" badge to the newest non-prerelease release, and this repo doesn't mark 0.x.x tags as pre-release (each one is a real, deployed release, not an unstable preview).
       #

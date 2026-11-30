@@ -34,7 +34,7 @@ define( 'WPCC_SHARED_SECRET', '<same value as SHARED_SECRET in .env>' );
 
 Pick one:
 
-- **Pull the published image** (the usual choice). It is published to both registries under the same tags: `latest`, the full version (`X.Y.Z`) and the minor version (`X.Y`). New releases no longer add a short commit-hash tag. Digest references and provenance artifacts remain available; entries named `sha256-...` may store provenance and must not be removed just because they look like hashes.
+- **Pull the published image** (the usual choice). It is published to both registries under the same tags: `latest`, the full version (`X.Y.Z`) and the minor version (`X.Y`). New builds publish one image manifest per release. Signed provenance is available through GitHub Artifact Attestations. Older releases may still show separate manifest or provenance entries under their digests.
 
   ```bash
   docker pull ghcr.io/solarssk/wp-critical-css:latest
