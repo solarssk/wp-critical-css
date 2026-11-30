@@ -51,4 +51,4 @@ gh attestation verify "wp-critical-css-${VERSION}.zip" \
 
 This verifies the artifact digest, the workflow, the source tag and the GitHub-hosted runner. The companion `.zip.intoto.jsonl` asset contains the same signed in-toto DSSE envelope; use the full `.attestation.json` bundle for the command above. Provenance is best effort, like signing: if the assets are absent, the release has no attached provenance. See the [deployment guide](https://github.com/solarssk/wp-critical-css/blob/main/docs/DEPLOYMENT.md#5-install-the-plugin) for retry constraints.
 
-The container image has signed build provenance (attached to its `ghcr.io` copy, which has the same digest as the Docker Hub one); the tags themselves are not signed.
+GitHub Artifact Attestations provides signed build provenance for the container image digest shared by GHCR and Docker Hub.

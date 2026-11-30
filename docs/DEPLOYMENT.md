@@ -330,7 +330,7 @@ Releases are cut by merging a `release: vX.Y.Z` PR to `main` - nothing further i
 
 Merging that PR is the entire trigger. `.github/workflows/release.yml` fires on the resulting push to `main`, detects the `release: vX.Y.Z` commit, verifies everything above is present and in lockstep, creates the tag and GitHub Release, and dispatches both publish workflows:
 
-- `.github/workflows/publish-container.yml` builds the image (the OS packages listed in the Dockerfile are re-upgraded to the current Debian version on every run; a fix for any other package still needs that list extended, and only a fixable CRITICAL stops a publish), scans it with Trivy (a full SARIF report goes to the Security tab, and a hard gate blocks the push on any fixable CRITICAL finding), renders a real page with it, then pushes the same layers (the push build reuses the scan build's) to both `ghcr.io/solarssk/wp-critical-css` and `docker.io/solarssk/wp-critical-css`. Signed build provenance is attached to the GHCR copy (see the workflow's own comment on that step for why not both).
+- `.github/workflows/publish-container.yml` builds the image (the OS packages listed in the Dockerfile are re-upgraded to the current Debian version on every run; a fix for any other package still needs that list extended, and only a fixable CRITICAL stops a publish), scans it with Trivy (a full SARIF report goes to the Security tab, and a hard gate blocks the push on any fixable CRITICAL finding), renders a real page with it, then pushes the same layers (the push build reuses the scan build's) to both `ghcr.io/solarssk/wp-critical-css` and `docker.io/solarssk/wp-critical-css`. The workflow registers signed build provenance for the shared digest with GitHub Artifact Attestations.
 - `.github/workflows/publish-plugin.yml` re-verifies the plugin's own `Version:` header and `readme.txt` Stable tag against the tag (fails the build if either was somehow still wrong), then zips `wordpress-plugin/wp-critical-css/`, attaches the zip to the release, and signs it keylessly with cosign (attached as `wp-critical-css-X.Y.Z.zip.sigstore.json`; these steps run after the zip is published and are `continue-on-error`, so a signing problem shows up as a warning in the run, never as a missing release). From 0.2.11 it also creates, self-verifies and attaches the zip's signed build provenance (`.attestation.json` and `.intoto.jsonl`) on the same best-effort basis; a failure is reported in the run summary and annotations.
 
 Whichever of the two finishes first attaches its own asset (the SBOM, or the plugin zip) to the GitHub Release `release.yml` already created (titled via `scripts/release-display-title.sh`: `vX.Y.Z — tagline`, read from the `.title` file above); the other just uploads alongside it. See [SECURITY-CONTROLS.md](SECURITY-CONTROLS.md) for the full CI/CD control list.
@@ -350,7 +350,14 @@ What actually publishes is the resolved ref matching a semver tag (`vX.Y.Z`), no
 
 New releases publish `X.Y.Z`, `X.Y` and `latest` to both registries, without an additional short commit-hash tag. Existing stable version tags remain available. An image can still be pulled by its immutable `@sha256:...` digest.
 
-GHCR also displays untagged platform manifests and BuildKit attestation manifests referenced by the image index. Tags named `sha256-...` can be OCI referrer indexes for signed provenance. These are not additional application releases: keep them and all referenced manifests. Deleting a package version by digest can remove several tags together, including a stable version alias; a short SHA alias sharing that digest is not a separately disposable version. Never clean up by hash-shaped names or by lack of tags alone.
+New builds publish one `linux/amd64` manifest per release and store signed build provenance in GitHub Artifact Attestations. Verify the image against the repository:
+
+```bash
+VERSION=X.Y.Z
+gh attestation verify "oci://ghcr.io/solarssk/wp-critical-css:${VERSION}" --repo solarssk/wp-critical-css
+```
+
+Earlier releases may still show separate platform and provenance manifests in GHCR. Deleting a version by digest can remove its release tags or a manifest they depend on.
 
 ## Rollback
 
