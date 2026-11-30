@@ -73,7 +73,7 @@ jobs:
           # Strips an optional "refs/tags/" prefix before matching - a real push event's github.ref is always the fully-qualified form, but workflow_dispatch's `ref` is a plain string field, not a ref picker, so an operator following this repo's own docs (which just say "supply an existing tag") could very plausibly type the bare tag (v0.2.1) instead - verified this is genuinely ambiguous by re-reading that wording, not assumed. Parameter expansion leaves REF untouched when the prefix isn't present, so this accepts both forms without a second branch.
           BARE_REF="${REF#refs/tags/}"
           if [[ "$BARE_REF" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
-            # version/major_minor computed explicitly here, from the resolved ref (which correctly reflects a manual workflow_dispatch ref override), unlike docker/metadata-action's own {{version}} pattern - that reads github.ref_name directly, which on a workflow_dispatch run is the dispatch branch (e.g. main), not the tag passed via the `ref` input. Without this, a manual re-publish of an existing tag would push :latest and a :sha tag but silently skip the version tags entirely.
+            # version/major_minor computed explicitly here, from the resolved ref (which correctly reflects a manual workflow_dispatch ref override), unlike docker/metadata-action's own {{version}} pattern - that reads github.ref_name directly, which on a workflow_dispatch run is the dispatch branch (e.g. main), not the tag passed via the `ref` input. Without this, a manual re-publish of an existing tag would push :latest but silently skip the version tags entirely.
             {
               echo "publish=true"
               echo "version=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
@@ -119,7 +119,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       # Two images, one metadata call: docker/metadata-action computes the
-      # full tag set (latest/version/major_minor/sha) once and applies it to
+      # full tag set (latest/version/major_minor) once and applies it to
       # both, so "Push image" below publishes the identical, single-built
       # image to both registries in one step - not two separate builds that
       # could theoretically drift from each other.
@@ -135,7 +135,6 @@ jobs:
             type=raw,value=latest
             type=raw,value=${{ steps.resolve.outputs.version }}
             type=raw,value=${{ steps.resolve.outputs.major_minor }}
-            type=sha,format=short,prefix=
 
       # Build once, locally, and scan THAT image before it ever reaches the registry - the image is only pushed a second time, further down, if the CRITICAL-severity gate below passes. On a plain branch/SHA dispatch (publish=false) this is the only build that happens.
       #

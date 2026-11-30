@@ -3,6 +3,19 @@
 All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.15] - 2026-11-30
+
+### Fixed
+
+- Exclude the plugin's previously generated critical CSS from stylesheet discovery and the page rendered during regeneration, so repeated runs use the original source styles.
+
+### Deploy
+
+- Container image: `ghcr.io/solarssk/wp-critical-css:0.2.15`, also published to `docker.io/solarssk/wp-critical-css:0.2.15`.
+- WordPress plugin: `wp-critical-css-0.2.15.zip`, attached to the release.
+- Pull the new image and restart the service, then regenerate critical CSS for affected pages. No migration or configuration changes are required.
+- New images use the full version, minor version and `latest` tags; separate short commit-hash tags are no longer published. Digest pulls and signed provenance remain available.
+
 ## [0.2.14] - 2026-11-25
 
 ### Changed
