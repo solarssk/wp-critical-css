@@ -3,6 +3,24 @@
 All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.16] - 2026-11-30
+
+### Fixed
+
+- Store critical CSS separately for each recognised language homepage on multilingual sites. The default homepage retains its existing option names; a translated homepage without its own CSS loads regular stylesheets without deferral instead of reusing another language's CSS.
+- Resolve scheduled WordPress webhooks in the saved post's own WPML language, restoring the previous language context before notifying the service.
+
+### Security
+
+- Upgrade Debian runtime packages for zlib, Zstandard, librsvg, PAM and CUPS at image build time to address findings from the weekly Trivy scan. The build logs record the installed package versions; verify the newly published image digest against the current scan.
+
+### Deploy
+
+- Container image: `ghcr.io/solarssk/wp-critical-css:0.2.16`, also published to `docker.io/solarssk/wp-critical-css:0.2.16`.
+- WordPress plugin: `wp-critical-css-0.2.16.zip`, attached to the release.
+- Update the plugin and pull the new image. Existing default-homepage CSS needs no migration.
+- For translated homepages whose REST delivery runs in the default language, register their canonical URLs with `wpcc_front_page_urls` as described in [How It Works](https://github.com/solarssk/wp-critical-css/blob/v0.2.16/docs/wiki/How-It-Works.md). Include those URLs in the sitemap or generate them individually. Page-cache invalidation remains the responsibility of your site/cache integration.
+
 ## [0.2.15] - 2026-11-30
 
 ### Fixed
