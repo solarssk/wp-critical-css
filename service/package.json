@@ -19,13 +19,13 @@
     "postcss": "^8.5.33",
     "postcss-url": "^10.1.4",
     "puppeteer": "^25.18.1",
-    "undici": "^8.12.4",
+    "undici": "^8.13.1",
     "xml2js": "^0.6.2"
   },
   "engines": {
     "node": ">=24"
   },
   "devDependencies": {
-    "fast-check": "^4.10.2"
+    "fast-check": "^4.11.0"
   }
 }
