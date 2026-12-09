@@ -21,7 +21,7 @@
 # with, which can trail Chrome Stable's security fixes, and Chrome is the
 # one component here that executes untrusted pages' JavaScript with its
 # sandbox off - while Trivy, npm audit and Dependabot cannot see it.
-FROM ghcr.io/puppeteer/puppeteer:25.18.1@sha256:e94e5de180f0488aceebda0e8c32404075c089ec2ac8e9f2f4ec47034a049126
+FROM ghcr.io/puppeteer/puppeteer:26.0.0@sha256:72b163286a6d2fd8d2a0443e260673a0f9f5a0f0a55fb6250c060a6250828f30
 
 USER root
 WORKDIR /app
