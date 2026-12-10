@@ -166,7 +166,7 @@ jobs:
           set -euo pipefail
           : "${APT_REFRESH:?APT_REFRESH must not be empty}"
           HISTORY="$(docker history --no-trunc --format '{{.CreatedBy}}' "$IMAGE")"
-          APT_LAYER="$(printf '%s\n' "$HISTORY" | grep -F -- 'apt-get upgrade -y --no-install-recommends' || true)"
+          APT_LAYER="$(printf '%s\n' "$HISTORY" | grep -F -e 'apt-get upgrade -y --no-install-recommends' -e '--only-upgrade' || true)"
           case "$APT_LAYER" in
             *" APT_REFRESH=${APT_REFRESH} "*) echo "OK: the apt layer was built with APT_REFRESH=${APT_REFRESH}." ;;
             *)

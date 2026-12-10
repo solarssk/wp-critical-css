@@ -48,7 +48,7 @@ RUN apt-get update \
 	&& CHROME_BIN="$PUPPETEER_CACHE_DIR/chrome/linux-$PUPPETEER_CHROME_VERSION/chrome-linux64/chrome" \
 	&& test -s "$(dirname "$CHROME_BIN")/deb.deps" \
 	&& test -x "$CHROME_BIN" \
-	&& test "$(find "$PUPPETEER_CACHE_DIR/chrome" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n')" = "linux-$PUPPETEER_CHROME_VERSION" \
+	&& test "$(find "$PUPPETEER_CACHE_DIR/chrome" -mindepth 1 -maxdepth 1 -type d -print)" = "$PUPPETEER_CACHE_DIR/chrome/linux-$PUPPETEER_CHROME_VERSION" \
 	&& test ! -d "$PUPPETEER_CACHE_DIR/chrome-headless-shell" \
 	&& ldd "$CHROME_BIN" > /tmp/wpcc-chrome-ldd \
 	&& { ! grep -F 'not found' /tmp/wpcc-chrome-ldd || { cat /tmp/wpcc-chrome-ldd >&2; exit 1; }; } \
