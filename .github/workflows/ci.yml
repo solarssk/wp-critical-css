@@ -244,8 +244,7 @@ jobs:
         run: |
           docker run --rm -i -e CHECK_RENDER_MODE=url wp-critical-css:ci node --input-type=module - < service/scripts/check-render.mjs
 
-      # The render above would also pass on the WRONG Chrome (the base image's
-      # own, or an older one if the pin never took effect), so assert that what
+      # A successful render alone does not prove which Chrome launched, so assert that what
       # puppeteer actually launches is the build pinned in the Dockerfile. The
       # expected version is read from the checked-out Dockerfile, not from the
       # image's own environment, so the check cannot agree with itself by

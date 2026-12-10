@@ -5,7 +5,7 @@ on:
     tags:
       - 'v*.*.*'
   schedule:
-    # Weekly re-scan of the actual published image (ghcr.io/...:latest - what users actually pulled), offset from codeql.yml's (0 3) and semgrep.yml's (0 5) own schedules. Without this, a CVE disclosed in the pinned base image or its OS packages weeks after the last release tag stays invisible to this pipeline until someone manually dispatches it or cuts a new release - this is the only workflow that scans the actual container image. Deliberately NOT a rebuild from source on this trigger (see the "Build or pull image for scanning" step below) - a fresh `docker build` re-runs the Dockerfile's own `apt-get update && apt-get install --only-upgrade`, which would pull in today's patched OS packages regardless of what's actually baked into the image currently deployed, silently defeating the entire point of this weekly check.
+    # Weekly re-scan of the actual published image (ghcr.io/...:latest - what users actually pulled), offset from codeql.yml's (0 3) and semgrep.yml's (0 5) own schedules. Without this, a CVE disclosed in the pinned base image or its OS packages weeks after the last release tag stays invisible to this pipeline until someone manually dispatches it or cuts a new release - this is the only workflow that scans the actual container image. Deliberately NOT a rebuild from source on this trigger (see the "Build or pull image for scanning" step below) - a fresh `docker build` re-runs the Dockerfile's own `apt-get update && apt-get upgrade -y --no-install-recommends`, which would pull in today's patched OS packages regardless of what's actually baked into the image currently deployed, silently defeating the entire point of this weekly check.
     - cron: '0 4 * * 1'
   workflow_dispatch:
     inputs:
@@ -140,7 +140,7 @@ jobs:
       #
       # NOT on a schedule trigger, deliberately: that run's whole purpose is to catch drift in what's already deployed, so it pulls and re-tags the actual published `:latest` image instead of building a fresh one from source - see the `schedule:` trigger's own comment above for why a rebuild here would silently defeat that.
       #
-      # APT_REFRESH is the fresh-apt switch for service/Dockerfile (`ARG APT_REFRESH`, declared right above its `apt-get ... --only-upgrade` layer). That layer's text never changes, so with `cache-from: type=gha` it used to be replayed from cache on every publish and never saw a newer Debian package (v0.2.7 shipped libexpat1 2.5.0-1+deb12u3 with deb12u4 already available). `run_id-run_attempt` is new for every run and for every re-run of one, so that layer and everything after it is rebuilt against the current Debian archive each time this step runs, a plain branch/SHA dispatch included. The identical expression is passed to "Push image" below, and one buildx builder serves both builds of this job, so that second build is answered from the layers built here (same layers, not a second, possibly different apt state) - keep the two in lockstep.
+      # APT_REFRESH is the fresh-apt switch for service/Dockerfile (`ARG APT_REFRESH`, declared right above its `apt-get upgrade` layer). That layer's text never changes, so with `cache-from: type=gha` it used to be replayed from cache on every publish and never saw a newer Debian package (v0.2.7 shipped libexpat1 2.5.0-1+deb12u3 with deb12u4 already available). `run_id-run_attempt` is new for every run and for every re-run of one, so that layer and everything after it is rebuilt against the current Debian archive each time this step runs, a plain branch/SHA dispatch included. The identical expression is passed to "Push image" below, and one buildx builder serves both builds of this job, so that second build is answered from the layers built here (same layers, not a second, possibly different apt state) - keep the two in lockstep.
       #
       # Neither publish build uses the GHA cache any more: the value is new on every run, so nothing after the ARG could ever be read back, and exporting it would only write ~330 MiB per run into the repository cache that ci.yml shares (close to its 10 GiB limit) - a scan-only dispatch on main would even replace the cache index ci.yml reads. ci.yml's smoke-test build deliberately does not pass APT_REFRESH either: a fresh value per PR push would rebuild the apt and npm layers on every CI run.
       - name: Build image for scanning
@@ -156,7 +156,7 @@ jobs:
           build-args: |
             APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
 
-      # BuildKit says nothing about a build-arg the Dockerfile does not consume, so a removed, renamed or misplaced `ARG APT_REFRESH` (or an empty value) would bring the stale layer back behind a green build. Check the one place the value is recorded: the CreatedBy line of the `--only-upgrade` layer in the image's history.
+      # BuildKit says nothing about a build-arg the Dockerfile does not consume, so a removed, renamed or misplaced `ARG APT_REFRESH` (or an empty value) would bring the stale layer back behind a green build. Check the one place the value is recorded: the CreatedBy line of the `apt-get upgrade` layer in the image's history.
       - name: Verify the OS-package layer was rebuilt with APT_REFRESH
         if: github.event_name != 'schedule'
         env:
@@ -166,7 +166,7 @@ jobs:
           set -euo pipefail
           : "${APT_REFRESH:?APT_REFRESH must not be empty}"
           HISTORY="$(docker history --no-trunc --format '{{.CreatedBy}}' "$IMAGE")"
-          APT_LAYER="$(printf '%s\n' "$HISTORY" | grep -F -- '--only-upgrade' || true)"
+          APT_LAYER="$(printf '%s\n' "$HISTORY" | grep -F -- 'apt-get upgrade -y --no-install-recommends' || true)"
           case "$APT_LAYER" in
             *" APT_REFRESH=${APT_REFRESH} "*) echo "OK: the apt layer was built with APT_REFRESH=${APT_REFRESH}." ;;
             *)
