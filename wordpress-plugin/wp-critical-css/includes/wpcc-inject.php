@@ -12,6 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once __DIR__ . '/wpcc-shared.php';
+require_once __DIR__ . '/wpcc-shared-plan.php';
 
 if ( ! defined( 'WPCC_BREAKPOINT' ) ) {
 	define( 'WPCC_BREAKPOINT', 782 );
@@ -35,10 +36,12 @@ if ( ! function_exists( 'wpcc_inline_critical_css' ) ) {
 			}
 			$mobile  = wpcc_sanitize_css( get_option( $prefix . 'mobile', '' ) );
 			$desktop = wpcc_sanitize_css( get_option( $prefix . 'desktop', '' ) );
+			$plan    = get_option( $prefix . 'shared_plan', null );
 		} elseif ( is_singular() ) {
 			$post_id = get_queried_object_id();
 			$mobile  = wpcc_sanitize_css( get_post_meta( $post_id, '_wpcc_critical_css_mobile', true ) );
 			$desktop = wpcc_sanitize_css( get_post_meta( $post_id, '_wpcc_critical_css_desktop', true ) );
+			$plan    = get_post_meta( $post_id, '_wpcc_critical_css_shared_plan', true );
 		} else {
 			return;
 		}
@@ -49,11 +52,16 @@ if ( ! function_exists( 'wpcc_inline_critical_css' ) ) {
 
 		echo '<style id="wpcc-critical-css">';
 
-		if ( $mobile ) {
-			echo '@media (max-width:' . (int) WPCC_BREAKPOINT . 'px){' . $mobile . '}'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS content, not HTML; sanitized above against the one breakout vector (</style), esc_html() would corrupt valid CSS.
-		}
-		if ( $desktop ) {
-			echo '@media (min-width:' . ( (int) WPCC_BREAKPOINT + 1 ) . 'px){' . $desktop . '}'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- see above.
+		$combined = wpcc_render_shared_css( $mobile, $desktop, $plan, (int) WPCC_BREAKPOINT );
+		if ( '' !== $combined ) {
+			echo $combined; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- validated source slices and sanitized again by wpcc_render_shared_css().
+		} else {
+			if ( $mobile ) {
+				echo '@media (max-width:' . (int) WPCC_BREAKPOINT . 'px){' . $mobile . '}'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS content, not HTML; sanitized above against the one breakout vector (</style), esc_html() would corrupt valid CSS.
+			}
+			if ( $desktop ) {
+				echo '@media (min-width:' . ( (int) WPCC_BREAKPOINT + 1 ) . 'px){' . $desktop . '}'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- see above.
+			}
 		}
 
 		echo '</style>';

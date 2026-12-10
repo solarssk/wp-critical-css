@@ -19,6 +19,7 @@
 			-->
 			<file>./tests/php/MissingSecretTest.php</file>
 			<file>./tests/php/SharedCssSanitizerTest.php</file>
+			<file>./tests/php/SharedCssPlanTest.php</file>
 			<file>./tests/php/ReceiverTest.php</file>
 			<file>./tests/php/TriggerTest.php</file>
 			<file>./tests/php/InjectTest.php</file>

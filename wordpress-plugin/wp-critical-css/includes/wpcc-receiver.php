@@ -16,6 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once __DIR__ . '/wpcc-shared.php';
+require_once __DIR__ . '/wpcc-shared-plan.php';
 
 if ( ! defined( 'WPCC_RECEIVER_MAX_CSS_BYTES' ) ) {
 	define( 'WPCC_RECEIVER_MAX_CSS_BYTES', 524288 ); // 512 KB per field - see the file-level comment above for why this isn't the tens-of-KB figure it once was.
@@ -148,12 +149,18 @@ if ( ! function_exists( 'wpcc_receiver_store_css' ) ) {
 	 * @param string $css_desktop
 	 * @return void
 	 */
-	function wpcc_receiver_store_css( $post_id, $css_mobile, $css_desktop ) { // NOSONAR php:S100 - see wpcc_receiver_auth_error() above
+	function wpcc_receiver_store_css( $post_id, $css_mobile, $css_desktop, $shared_plan = null ) { // NOSONAR php:S100 - see wpcc_receiver_auth_error() above
 		if ( '' !== $css_mobile ) {
-			update_post_meta( $post_id, '_wpcc_critical_css_mobile', $css_mobile );
+			// The metadata API unslashes values; preserve the exact CSS bytes.
+			update_post_meta( $post_id, '_wpcc_critical_css_mobile', wp_slash( $css_mobile ) );
 		}
 		if ( '' !== $css_desktop ) {
-			update_post_meta( $post_id, '_wpcc_critical_css_desktop', $css_desktop );
+			update_post_meta( $post_id, '_wpcc_critical_css_desktop', wp_slash( $css_desktop ) );
+		}
+		if ( null === $shared_plan ) {
+			delete_post_meta( $post_id, '_wpcc_critical_css_shared_plan' );
+		} else {
+			update_post_meta( $post_id, '_wpcc_critical_css_shared_plan', $shared_plan );
 		}
 		update_post_meta( $post_id, '_wpcc_critical_css_generated_at', time() );
 	}
@@ -168,12 +175,17 @@ if ( ! function_exists( 'wpcc_receiver_store_front_page_css' ) ) {
 	 * @param string $prefix Trusted front-page option prefix.
 	 * @return void
 	 */
-	function wpcc_receiver_store_front_page_css( $css_mobile, $css_desktop, $prefix = 'wpcc_front_page_css_' ) { // NOSONAR php:S100 - see wpcc_receiver_auth_error() above
+	function wpcc_receiver_store_front_page_css( $css_mobile, $css_desktop, $prefix = 'wpcc_front_page_css_', $shared_plan = null ) { // NOSONAR php:S100 - see wpcc_receiver_auth_error() above
 		if ( '' !== $css_mobile ) {
 			update_option( $prefix . 'mobile', $css_mobile, false );
 		}
 		if ( '' !== $css_desktop ) {
 			update_option( $prefix . 'desktop', $css_desktop, false );
+		}
+		if ( null === $shared_plan ) {
+			delete_option( $prefix . 'shared_plan' );
+		} else {
+			update_option( $prefix . 'shared_plan', $shared_plan, false );
 		}
 		update_option( $prefix . 'generated_at', time(), false );
 	}
@@ -228,10 +240,17 @@ function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each 
 		return new WP_REST_Response( array( 'error' => 'url and at least one of css_mobile/css_desktop are required' ), 400 );
 	}
 
+	// The optional plan never replaces either source. Legacy generators,
+	// partial deliveries and invalid plans clear any previous optimization.
+	$shared_plan = $request->get_param( 'css_shared_plan' );
+	if ( '' === wpcc_render_shared_css( $css_mobile, $css_desktop, $shared_plan, 782 ) ) {
+		$shared_plan = null;
+	}
+
 	// The homepage is never resolvable via url_to_postid() below, EVEN WHEN it's set to a specific static page (Settings > Reading > "A static page") - front-page routing goes through a separate mechanism (is_front_page()/page_on_front), not the standard rewrite-rule-based URL-to-post lookup every other single post/page uses. When the homepage instead shows the latest-posts index, there was never a single post_id to attach this to in the first place. Confirmed against WP Rocket's own critical-CSS generator, which hits the identical limitation and - rather than trying to force a post_id fit - stores the homepage's CSS entirely separately from any specific post (see wpcc_receiver_store_front_page_css() above).
 	$front_page_prefix = wpcc_front_page_option_prefix( $url );
 	if ( '' !== $front_page_prefix ) {
-		wpcc_receiver_store_front_page_css( $css_mobile, $css_desktop, $front_page_prefix );
+		wpcc_receiver_store_front_page_css( $css_mobile, $css_desktop, $front_page_prefix, $shared_plan );
 		return new WP_REST_Response(
 			array(
 				'status' => 'stored',
@@ -264,7 +283,7 @@ function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each 
 		);
 	}
 
-	wpcc_receiver_store_css( $post_id, $css_mobile, $css_desktop );
+	wpcc_receiver_store_css( $post_id, $css_mobile, $css_desktop, $shared_plan );
 
 	return new WP_REST_Response(
 		array(

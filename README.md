@@ -57,6 +57,8 @@ WP Rocket's Remove Unused CSS and QUIC.cloud's free tier both solve the same pro
 
 No account, no per-page limits, no third-party service touching your site's HTML.
 
+When both viewport outputs contain sufficiently large identical rule groups, the companion service can send an optional order-preserving shared-rule plan. The plugin retains both original CSS strings and uses the original media conditions, with automatic fallback for incompatible or stale plans.
+
 ## How it works
 
 ```mermaid

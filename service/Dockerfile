@@ -59,7 +59,7 @@ RUN apt-get update \
 		/usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
 		/usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 
-COPY --chown=pptruser:pptruser server.js lib.js ssrf-chromium.js ssrf-proxy.js stylesheets.js rebase.js page-fetch.js critical-css.js ./
+COPY --chown=pptruser:pptruser server.js lib.js ssrf-chromium.js ssrf-proxy.js stylesheets.js rebase.js page-fetch.js critical-css.js shared-css.js ./
 
 USER pptruser
 
