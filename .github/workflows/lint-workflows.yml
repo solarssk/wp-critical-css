@@ -58,7 +58,7 @@ jobs:
       # suggestions from failing the job while every real finding still does. A
       # finding is a fix, not a suppression: if a `zizmor: ignore` is ever
       # unavoidable, the reason goes in the same comment.
-      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           version: v1.30.1
           advanced-security: false
