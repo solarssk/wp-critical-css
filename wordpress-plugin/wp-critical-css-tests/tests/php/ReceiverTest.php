@@ -475,4 +475,46 @@ class WPCCReceiverTest extends WP_UnitTestCase {
 			remove_filter( 'wpcc_front_page_urls', $homes );
 		}
 	}
+
+	public function test_shared_plan_delivery_is_optional_and_stale_plans_are_removed() {
+		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$css     = str_repeat( '.icon\:a{content:"\e001";color:red}', 40 );
+		$plan    = array(
+			'version'        => 1,
+			'mobile_sha256'  => hash( 'sha256', $css ),
+			'desktop_sha256' => hash( 'sha256', $css ),
+			'runs'           => array( array( 3, strlen( $css ) ) ),
+		);
+		$params  = array(
+			'url'             => get_permalink( $post_id ),
+			'css_mobile'      => $css,
+			'css_desktop'     => $css,
+			'css_shared_plan' => $plan,
+		);
+
+		$response = $this->dispatch( 'wrong-secret', $params );
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( '', get_post_meta( $post_id, '_wpcc_critical_css_shared_plan', true ) );
+
+		$response = $this->dispatch( WPCC_SHARED_SECRET, $params );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $css, get_post_meta( $post_id, '_wpcc_critical_css_mobile', true ) );
+		$this->assertSame( $css, get_post_meta( $post_id, '_wpcc_critical_css_desktop', true ) );
+		$this->assertSame( $plan, get_post_meta( $post_id, '_wpcc_critical_css_shared_plan', true ) );
+
+		$params['css_shared_plan']['runs'] = array( array( 3, PHP_INT_MAX ) );
+		$response = $this->dispatch( WPCC_SHARED_SECRET, $params );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( '', get_post_meta( $post_id, '_wpcc_critical_css_shared_plan', true ) );
+
+		$params['css_shared_plan'] = $plan;
+		$response = $this->dispatch( WPCC_SHARED_SECRET, $params );
+		$this->assertSame( 200, $response->get_status() );
+		unset( $params['css_shared_plan'], $params['css_desktop'] );
+		$params['css_mobile'] = 'body{color:green}';
+		$response = $this->dispatch( WPCC_SHARED_SECRET, $params );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( '', get_post_meta( $post_id, '_wpcc_critical_css_shared_plan', true ) );
+		$this->assertSame( $css, get_post_meta( $post_id, '_wpcc_critical_css_desktop', true ) );
+	}
 }
