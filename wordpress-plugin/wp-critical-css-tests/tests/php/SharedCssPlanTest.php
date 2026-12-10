@@ -114,6 +114,7 @@ class WPCCSharedCssPlanTest extends WP_UnitTestCase {
 		wpcc_receiver_store_front_page_css( $mobile, $desktop, $other, $plan );
 		$this->assertSame( $plan, get_option( $prefix . 'shared_plan' ) );
 		$this->assertSame( $plan, get_option( $other . 'shared_plan' ) );
+		update_option( 'show_on_front', 'posts' );
 		$this->go_to( home_url( '/' ) );
 		ob_start();
 		wpcc_inline_critical_css();
