@@ -503,15 +503,18 @@ class WPCCReceiverTest extends WP_UnitTestCase {
 		$this->assertSame( $plan, get_post_meta( $post_id, '_wpcc_critical_css_shared_plan', true ) );
 
 		$params['css_shared_plan']['runs'] = array( array( 3, PHP_INT_MAX ) );
+
 		$response = $this->dispatch( WPCC_SHARED_SECRET, $params );
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( '', get_post_meta( $post_id, '_wpcc_critical_css_shared_plan', true ) );
 
 		$params['css_shared_plan'] = $plan;
+
 		$response = $this->dispatch( WPCC_SHARED_SECRET, $params );
 		$this->assertSame( 200, $response->get_status() );
 		unset( $params['css_shared_plan'], $params['css_desktop'] );
 		$params['css_mobile'] = 'body{color:green}';
+
 		$response = $this->dispatch( WPCC_SHARED_SECRET, $params );
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( '', get_post_meta( $post_id, '_wpcc_critical_css_shared_plan', true ) );
