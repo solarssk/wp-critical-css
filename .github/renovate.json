@@ -1,0 +1,43 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": [
+    "custom.regex"
+  ],
+  "dependencyDashboard": false,
+  "automerge": false,
+  "prConcurrentLimit": 1,
+  "assignees": [
+    "solarssk"
+  ],
+  "labels": [
+    "dependencies",
+    "area: service",
+    "security"
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": false
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^service\\/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)ENV PUPPETEER_CHROME_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+\\.\\d+)(?:\\r?\\n|$)"
+      ],
+      "depNameTemplate": "Chrome for Testing Stable",
+      "datasourceTemplate": "custom.chrome-stable",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$"
+    }
+  ],
+  "customDatasources": {
+    "chrome-stable": {
+      "defaultRegistryUrlTemplate": "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\":[{\"version\":channels.Stable.version}]}"
+      ]
+    }
+  }
+}
