@@ -68,10 +68,7 @@ function tokenize(css, ids, budget) {
 	return tokens;
 }
 
-function align(mobile, desktop) {
-	const columns = desktop.length + 1;
-	const cells = (mobile.length + 1) * columns;
-	if (cells > MAX_CELLS) return null;
+function alignmentTable(mobile, desktop, columns, cells) {
 	// IDs avoid repeatedly comparing potentially long CSS strings in the DP.
 	const lcs = new Uint16Array(cells);
 	for (let i = mobile.length - 1; i >= 0; i--) {
@@ -82,6 +79,14 @@ function align(mobile, desktop) {
 				: Math.max(lcs[k + columns], lcs[k + 1]);
 		}
 	}
+	return lcs;
+}
+
+function align(mobile, desktop) {
+	const columns = desktop.length + 1;
+	const cells = (mobile.length + 1) * columns;
+	if (cells > MAX_CELLS) return null;
+	const lcs = alignmentTable(mobile, desktop, columns, cells);
 	const runs = [];
 	const pieces = [];
 	function append(mask, token) {
@@ -116,7 +121,9 @@ function align(mobile, desktop) {
 function wrap(mask, css, breakpoint) {
 	const mobile = '(max-width:' + breakpoint + 'px)';
 	const desktop = '(min-width:' + (breakpoint + 1) + 'px)';
-	return '@media ' + (mask === 3 ? mobile + ',' + desktop : mask === 1 ? mobile : desktop) + '{' + css + '}';
+	let condition = mask === 1 ? mobile : desktop;
+	if (mask === 3) condition = mobile + ',' + desktop;
+	return '@media ' + condition + '{' + css + '}';
 }
 
 /**
@@ -134,7 +141,7 @@ export function buildSharedCssPlan(mobile, desktop) {
 		const m = tokenize(mobile, ids, budget);
 		const d = tokenize(desktop, ids, budget);
 		const aligned = align(m, d);
-		if (!aligned || !aligned.runs.some(([mask]) => mask === 3)) return null;
+		if (!aligned?.runs.some(([mask]) => mask === 3)) return null;
 		const original = wrap(1, mobile, 782) + wrap(2, desktop, 782);
 		const combined = aligned.runs.map(([mask], i) => wrap(mask, aligned.pieces[i], 782)).join('');
 		if (bytes(combined) >= bytes(original)) return null;
