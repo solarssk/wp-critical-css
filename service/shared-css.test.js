@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { buildSharedCssPlan } from './shared-css.js';
 
-function sharedRules(count = 80) {
+function sharedRules(count = 700) {
 	return Array.from({ length: count }, (_, i) =>
 		'.shared-' + i + '{color:#' + ((i * 91927) % 0x1000000).toString(16).padStart(6, '0') +
 		';padding:' + i + 'px;--value:"example-' + i + '-é-😀"}').join('');
