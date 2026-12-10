@@ -39,6 +39,7 @@ import {
 	createJobQueue,
 } from './lib.js';
 import { generateCriticalCss } from './critical-css.js';
+import { buildSharedCssPlan } from './shared-css.js';
 import { buildUserAgent, createPageFetcher, createProxyRequest } from './page-fetch.js';
 import { JS_OFF_LAUNCH_ARGS, guardBrowser } from './ssrf-chromium.js';
 import { chromeProxyArgs, createSsrfProxy } from './ssrf-proxy.js';
@@ -212,7 +213,10 @@ async function generateAndSubmit(url) {
 		],
 	});
 
-	const res = await postToReceiverWithRetry(JSON.stringify({ url, css_mobile: mobile, css_desktop: desktop }));
+	const plan = buildSharedCssPlan(mobile, desktop);
+	const payload = { url, css_mobile: mobile, css_desktop: desktop };
+	if (plan) payload.css_shared_plan = plan;
+	const res = await postToReceiverWithRetry(JSON.stringify(payload));
 
 	if (!res.ok) {
 		throw new Error(`WordPress receiver returned ${res.status}: ${await readBodyPreview(res)}`);
