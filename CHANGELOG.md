@@ -3,6 +3,29 @@
 All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.17] - 2026-12-10
+
+### Added
+
+- Reduce duplicate mobile and desktop inline critical CSS using an optional, order-preserving shared-rule plan. The original stylesheets remain available as a fallback for unsupported CSS, missing or stale plans and older component versions. Existing pages gain the optimization after regeneration and page-cache refresh.
+
+### Fixed
+
+- Preserve literal CSS backslashes when writing WordPress post metadata.
+- Publish one linux/amd64 image manifest to both registries to avoid broken image-index references. Signed build provenance remains available through GitHub Artifact Attestations.
+
+### Changed
+
+- Use a digest-pinned official Node 24 Debian slim image with a single explicitly pinned Chrome for Testing Stable installation (160.0.8195.19). Puppeteer, Node and the Chrome pin can be maintained independently. Refresh Debian packages at release build time as before.
+- Update Puppeteer to 26.0.0, PostCSS to 8.5.34 and undici to 8.14.0.
+- Verify compatibility with WordPress 7.2.
+
+### Deploy
+
+- Container image: `ghcr.io/solarssk/wp-critical-css:0.2.17`, also published to `docker.io/solarssk/wp-critical-css:0.2.17`.
+- WordPress plugin: `wp-critical-css-0.2.17.zip`, attached to the release.
+- Update both components, then regenerate critical CSS and refresh the page cache. No database migration or configuration changes are required. The weekly Trivy scan continues to inspect the actually published image, and the fixable CRITICAL vulnerability gate remains enabled.
+
 ## [0.2.16] - 2026-11-30
 
 ### Fixed

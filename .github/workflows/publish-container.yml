@@ -192,7 +192,9 @@ jobs:
           ignore-unfixed: true
 
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        if: always()
+        # Preserve the original pull/scan error if no report was produced.
+        # A successful scan without a report must still fail at upload.
+        if: always() && (success() || hashFiles('trivy-results.sarif') != '')
         with:
           sarif_file: trivy-results.sarif
 
