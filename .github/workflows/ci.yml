@@ -362,7 +362,7 @@ jobs:
           # extra signal.
           - label: 'PHP 8.3, WordPress latest'
             php-version: '8.3'
-            wp-constraint: ''
+            wp-constraint: '^7.2'
             coverage: true
     services:
       mysql:
@@ -410,11 +410,10 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress
 
-      # Only the PHP 7.4 / WP 6.0 leg needs this - composer.json's own
-      # unconstrained ^6.0 already resolves to WordPress core's actual
-      # latest stable release for the other leg. --with-all-dependencies so
-      # this can downgrade phpunit/phpunit's own transitive deps too, if a
-      # newer one of those needed a newer WP/PHP than 6.0/7.4 provides.
+      # composer install uses the committed lockfile, not the latest release.
+      # Resolve both legs explicitly: the minimum supported WordPress and
+      # the currently advertised Tested up to release (or newer within 7.x).
+      # --with-all-dependencies also permits downgrades for WP 6.0 / PHP 7.4.
       - name: Pin WordPress core + test suite to ${{ matrix.wp-constraint }}
         if: matrix.wp-constraint != ''
         run: |
