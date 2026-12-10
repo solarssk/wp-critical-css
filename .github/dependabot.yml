@@ -23,6 +23,11 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+    # Keep the runtime and CI on the same Node LTS major; upgrade both deliberately.
+    ignore:
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: "github-actions"
     directory: "/"

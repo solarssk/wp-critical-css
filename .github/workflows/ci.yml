@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -186,7 +186,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -244,8 +244,7 @@ jobs:
         run: |
           docker run --rm -i -e CHECK_RENDER_MODE=url wp-critical-css:ci node --input-type=module - < service/scripts/check-render.mjs
 
-      # The render above would also pass on the WRONG Chrome (the base image's
-      # own, or an older one if the pin never took effect), so assert that what
+      # A successful render alone does not prove which Chrome launched, so assert that what
       # puppeteer actually launches is the build pinned in the Dockerfile. The
       # expected version is read from the checked-out Dockerfile, not from the
       # image's own environment, so the check cannot agree with itself by
@@ -362,7 +361,7 @@ jobs:
           # extra signal.
           - label: 'PHP 8.3, WordPress latest'
             php-version: '8.3'
-            wp-constraint: ''
+            wp-constraint: '^7.2'
             coverage: true
     services:
       mysql:
@@ -410,11 +409,10 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress
 
-      # Only the PHP 7.4 / WP 6.0 leg needs this - composer.json's own
-      # unconstrained ^6.0 already resolves to WordPress core's actual
-      # latest stable release for the other leg. --with-all-dependencies so
-      # this can downgrade phpunit/phpunit's own transitive deps too, if a
-      # newer one of those needed a newer WP/PHP than 6.0/7.4 provides.
+      # composer install uses the committed lockfile, not the latest release.
+      # Resolve both legs explicitly: the minimum supported WordPress and
+      # the currently advertised Tested up to release (or newer within 7.x).
+      # --with-all-dependencies also permits downgrades for WP 6.0 / PHP 7.4.
       - name: Pin WordPress core + test suite to ${{ matrix.wp-constraint }}
         if: matrix.wp-constraint != ''
         run: |
@@ -539,7 +537,7 @@ jobs:
       # App still posts its status on PRs that were analysed; it just isn't required.
       # sonar.host.url is also passed with -D (which outranks anything in the
       # project's own sonar-project.properties), so a PR can't redirect the token.
-      - uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
+      - uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonarcloud.io

@@ -2,7 +2,7 @@
 Contributors: solarssk
 Tags: performance, critical-css, page-speed, core-web-vitals, self-hosted
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 0.2.16
 License: MIT
