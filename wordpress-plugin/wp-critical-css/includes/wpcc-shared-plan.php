@@ -45,7 +45,7 @@ function wpcc_render_shared_css( $mobile, $desktop, $plan, $breakpoint ) { // NO
 		|| ! is_array( $plan['runs'] ?? null ) ) {
 		return '';
 	}
-	$runs = $plan['runs'];
+	$runs  = $plan['runs'];
 	$count = count( $runs );
 	if ( 0 === $count || $count > 2048 || array_keys( $runs ) !== range( 0, $count - 1 )
 		|| ( $plan['mobile_sha256'] ?? null ) !== hash( 'sha256', $mobile )
