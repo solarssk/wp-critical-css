@@ -25,6 +25,7 @@ class WPCCSharedCssPlanTest extends WP_UnitTestCase {
 
 	public function test_shared_rules_are_scoped_to_the_exact_original_media_conditions() {
 		list( $mobile, $desktop, $plan, $common ) = $this->fixture();
+
 		$expected = '@media (max-width:600px){.x{color:red}}'
 			. '@media (min-width:601px){.x{color:blue}}'
 			. '@media (max-width:600px),(min-width:601px){' . $common . '}'
@@ -35,6 +36,7 @@ class WPCCSharedCssPlanTest extends WP_UnitTestCase {
 
 	public function test_invalid_or_stale_plans_fall_back() {
 		list( $mobile, $desktop, $plan ) = $this->fixture();
+
 		$invalid = array(
 			null,
 			'not a plan',
@@ -72,6 +74,7 @@ class WPCCSharedCssPlanTest extends WP_UnitTestCase {
 		$this->assertSame( '', wpcc_render_shared_css( $tiny, $tiny, $plan, 782 ) );
 
 		$bad = str_repeat( 'a{color:red}', 50 ) . '</style>';
+
 		$plan['mobile_sha256']  = hash( 'sha256', $bad );
 		$plan['desktop_sha256'] = hash( 'sha256', $bad );
 		$plan['runs']           = array( array( 3, strlen( $bad ) ) );
@@ -80,6 +83,7 @@ class WPCCSharedCssPlanTest extends WP_UnitTestCase {
 
 	public function test_post_injection_uses_valid_plan_then_falls_back_when_source_changes() {
 		list( $mobile, $desktop, $plan, $common ) = $this->fixture();
+
 		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 		wpcc_receiver_store_css( $post_id, $mobile, $desktop, $plan );
 		$this->assertSame( $mobile, get_post_meta( $post_id, '_wpcc_critical_css_mobile', true ) );
@@ -108,6 +112,7 @@ class WPCCSharedCssPlanTest extends WP_UnitTestCase {
 
 	public function test_front_page_plan_is_language_scoped_and_removed_on_partial_delivery() {
 		list( $mobile, $desktop, $plan ) = $this->fixture();
+
 		$prefix = 'wpcc_front_page_css_';
 		$other  = $prefix . hash( 'sha256', 'https://example.test/en' ) . '_';
 		wpcc_receiver_store_front_page_css( $mobile, $desktop, $prefix, $plan );
