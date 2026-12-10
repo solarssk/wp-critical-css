@@ -93,12 +93,19 @@ In order:
 
 What a stylesheet reference can be is a URL to fetch, never a file to read: nothing a page says reaches the local file system. The limits (sizes, stylesheet count, redirects, time, markup depth, rewrite work) and the error codes are constants in these modules and are listed for operators in [DEPLOYMENT.md](DEPLOYMENT.md#upgrading-from-028). They bound loading, not memory: a very large page inside every limit can still be more than the 1 GiB container can render, which is a different failure (the service restarts, or Chrome's renderer crashes) described in [DEPLOYMENT.md](DEPLOYMENT.md#memory-and-very-large-pages). `service/fixtures/parity/` records 254 cases of what the replaced `critical@8.0.0` did, the unit tests replay them, and 53 further cases (its README lists them) are the deliberate differences.
 
+## Shared mobile/desktop rules
+
+After rendering, `service/shared-css.js` can align complete, byte-identical PostCSS rule groups without changing the order within either viewport. It sends an optional `css_shared_plan` alongside the two original CSS strings. The version-1 plan contains SHA-256 digests of the streams and ordered `[mask, byteLength]` runs: 1 consumes mobile bytes, 2 desktop bytes, 3 identical bytes in both. The parser limits each input to 512 KiB, both trees to 12,000 nodes, nesting to 32, the alignment to 2,000,000 cells and the output to 2,048 runs. Font-face and keyframes stay in their original viewport groups; unknown at-rules, including layers and namespaces, reject the optimization. A plan must save at least 128 bytes and 5% of gzip-compressed critical CSS, and be smaller uncompressed. No extra network requests or rendering jobs are introduced.
+
+The receiver checks the plan against the sanitized CSS and stores it as optional post meta or a language-specific homepage option. The injector checks hashes, lengths, equal shared slices, full consumption and final CSS sanitization again. It emits shared runs under the union of the original media queries, never outside both queries, so the configured breakpoint, its fractional-width gap and print behavior stay intact. The CSSOM group structure changes; the cascade order of applicable rules does not. Missing, stale, oversized, malformed or non-beneficial plans fall back to the original two media blocks. A legacy or partial delivery clears the old plan. No user-agent sniffing or migration is required. Post-meta CSS values are explicitly slashed for the WordPress metadata API so escaped selectors and strings retain their original bytes.
+
 ## Data flow
 
 | Data | Lives in | Notes |
 |---|---|---|
 | Shared secret | `.env` (generator) and `wp-config.php` constant `WPCC_SHARED_SECRET` (WordPress) | Never committed; both sides fail closed if missing |
 | Rendered critical CSS | WordPress `postmeta`: `_wpcc_critical_css_mobile`, `_wpcc_critical_css_desktop`, `_wpcc_critical_css_generated_at` | Sanitized on write (receiver) and again independently on read (inject) |
+| Optional shared CSS plan | Post meta: `_wpcc_critical_css_shared_plan`; home option: the existing language-specific prefix + `shared_plan` | Validated against both source hashes on write and read; old clients still work |
 | In-flight queue | In-memory array inside the generator process | Not persisted - a container restart mid-sweep just means the sweep (or the next `save_post`) re-enqueues the URL |
 
 ## Design decisions
