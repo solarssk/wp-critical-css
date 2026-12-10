@@ -96,6 +96,8 @@ On a page that has stored CSS, the plugin:
 - puts `<style id="wpcc-critical-css">` very early in the `<head>`, with the mobile CSS inside `@media (max-width: 782px)` and the desktop CSS inside `@media (min-width: 783px)`. The browser picks the right one itself, so there is no user-agent sniffing and page caches keep working;
 - defers the page's stylesheets (the theme's and plugins') with the standard `media="print" onload="this.media='all';this.onload=null;"` swap, and keeps a `<noscript>` copy of each original tag.
 
+When both components support shared-rule optimization, a fresh generation may also store a small optional plan with the two CSS strings. The plugin uses it to inline identical complete rules once, preserving the original mobile/desktop media conditions and rule order. Both source strings remain stored, and older component versions, partial updates, invalid plans, unsupported CSS or insignificant savings use the original two blocks. No new configuration is needed. Existing generated pages gain this optimization on a successful new generation and subsequent page-cache refresh; installing the release alone does not rewrite cached HTML.
+
 A stylesheet that is not render-blocking in the first place (its own `media` is something other than `all` or `screen`) is left untouched. On a page with **no** stored CSS - not generated yet, an archive, a paginated homepage, any other post type - nothing changes: stylesheets load exactly as before.
 
 ## Design decisions
