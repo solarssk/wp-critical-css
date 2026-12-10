@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import postcss from 'postcss';
 import { buildSharedCssPlan } from './shared-css.js';
 
 function sharedRules(count = 700) {
@@ -92,4 +93,44 @@ test('absent viewport, no common rules, tiny benefit, oversized and excessive wo
 test('very deep nesting is rejected before serializing', () => {
 	const nested = '@media (width:1px){'.repeat(40) + sharedRules() + '}'.repeat(40);
 	assert.equal(buildSharedCssPlan(nested, nested), null);
+});
+
+test('rejects unexpected parser nodes instead of guessing at their semantics', (t) => {
+	const css = sharedRules();
+	const parse = postcss.parse;
+	t.mock.method(postcss, 'parse', (...args) => {
+		const root = parse(...args);
+		// Fault injection: a parser regression or future unsupported AST node.
+		root.nodes[0].type = 'unknown';
+		return root;
+	});
+	assert.equal(buildSharedCssPlan(css, css), null);
+});
+
+test('rejects inconsistent parser source offsets before extracting rule bytes', (t) => {
+	const css = sharedRules();
+	const parse = postcss.parse;
+	t.mock.method(postcss, 'parse', (...args) => {
+		const root = parse(...args);
+		// A missing or corrupt boundary must never produce a partial rule.
+		root.nodes[0].source.end.offset = css.length + 1;
+		return root;
+	});
+	assert.equal(buildSharedCssPlan(css, css), null);
+});
+
+test('rejects top-level declarations and preserves harmless rule separators', () => {
+	const css = sharedRules();
+	assert.equal(buildSharedCssPlan('color:red;' + css, css), null);
+	const mobile = 'a{};' + css;
+	reconstruct(buildSharedCssPlan(mobile, css), mobile, css);
+});
+
+test('rejects more than the maximum number of alternating runs', () => {
+	// 685 distinct anchors require 2,055 runs, but only 1,879,641
+	// alignment cells; the run limit, not the table limit, must reject.
+	const anchors = Array.from({ length: 685 }, (_, i) => '.shared' + i + '{color:red}');
+	const mobile = anchors.map((rule, i) => '.m' + i + '{color:blue}' + rule).join('');
+	const desktop = anchors.map((rule, i) => '.d' + i + '{color:green}' + rule).join('');
+	assert.equal(buildSharedCssPlan(mobile, desktop), null);
 });
