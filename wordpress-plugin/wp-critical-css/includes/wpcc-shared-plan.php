@@ -53,9 +53,18 @@ function wpcc_render_shared_css( $mobile, $desktop, $plan, $breakpoint ) { // NO
 		return '';
 	}
 
-	$positions = array( 1 => 0, 2 => 0 );
-	$lengths   = array( 1 => strlen( $mobile ), 2 => strlen( $desktop ) );
-	$streams   = array( 1 => $mobile, 2 => $desktop );
+	$positions = array(
+		1 => 0,
+		2 => 0,
+	);
+	$lengths   = array(
+		1 => strlen( $mobile ),
+		2 => strlen( $desktop ),
+	);
+	$streams   = array(
+		1 => $mobile,
+		2 => $desktop,
+	);
 	$result    = '';
 	$shared    = false;
 
@@ -66,6 +75,7 @@ function wpcc_render_shared_css( $mobile, $desktop, $plan, $breakpoint ) { // NO
 			return '';
 		}
 		list( $mask, $length ) = $run;
+
 		$parts = array();
 		foreach ( array( 1, 2 ) as $viewport ) {
 			if ( ! ( $mask & $viewport ) ) {
@@ -74,7 +84,7 @@ function wpcc_render_shared_css( $mobile, $desktop, $plan, $breakpoint ) { // NO
 			if ( $length > $lengths[ $viewport ] - $positions[ $viewport ] ) {
 				return '';
 			}
-			$parts[]                = substr( $streams[ $viewport ], $positions[ $viewport ], $length );
+			$parts[]                 = substr( $streams[ $viewport ], $positions[ $viewport ], $length );
 			$positions[ $viewport ] += $length;
 		}
 		if ( 3 === $mask ) {
