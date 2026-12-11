@@ -32,6 +32,7 @@
 #   MAX_AGE_DAYS   default 7
 #   NOW            "now" in epoch seconds
 #   CURL_PROTO     curl --proto/--proto-redir value, default =https
+#   REQUIRE_CURRENT_STABLE  1: fail closed unless pin equals live CfT Stable (PR pin changes)
 set -euo pipefail
 
 DOCKERFILE="${DOCKERFILE:-service/Dockerfile}"
@@ -40,6 +41,7 @@ RELEASES_URL="${RELEASES_URL:-https://chromiumdash.appspot.com/fetch_releases?ch
 MAX_AGE_DAYS="${MAX_AGE_DAYS:-7}"
 NOW="${NOW:-$(date -u +%s)}"
 CURL_PROTO="${CURL_PROTO:-=https}"
+REQUIRE_CURRENT_STABLE="${REQUIRE_CURRENT_STABLE:-0}"
 
 VERSION_RE='^[0-9]+(\.[0-9]+){3}$'
 
@@ -56,6 +58,9 @@ fail() { # message
 }
 
 warn_exit() { # message
+  if [ "$REQUIRE_CURRENT_STABLE" = 1 ]; then
+    fail "$1 Strict Stable verification cannot proceed."
+  fi
   echo "::warning::$1"
   summary "$1"
   exit 0
@@ -64,6 +69,7 @@ warn_exit() { # message
 for tool in curl jq; do
   command -v "$tool" >/dev/null 2>&1 || fail "'${tool}' is required by scripts/check-chrome-freshness.sh and was not found."
 done
+case "$REQUIRE_CURRENT_STABLE" in 0|1) ;; *) fail "REQUIRE_CURRENT_STABLE must be 0 or 1." ;; esac
 case "$MAX_AGE_DAYS" in ''|*[!0-9]*) fail "MAX_AGE_DAYS must be a non-negative integer, got '${MAX_AGE_DAYS}'." ;; esac
 case "$NOW" in ''|*[!0-9]*) fail "NOW must be an epoch-seconds integer, got '${NOW}'." ;; esac
 [ -f "$DOCKERFILE" ] || fail "${DOCKERFILE} does not exist (the script expects to run from the repository root)."
@@ -126,6 +132,10 @@ if [ "$PIN" = "$STABLE" ]; then
   echo "OK: the pinned Chrome is Stable."
   summary "Pinned Chrome \`${PIN}\` is the current Stable build."
   exit 0
+fi
+
+if [ "$REQUIRE_CURRENT_STABLE" = 1 ]; then
+  fail "Chrome pin changes must use the current Chrome for Testing Stable build: pinned ${PIN}, Stable ${STABLE}. Check the official Stable feed and update the pin before merging."
 fi
 
 # --- the pin differs from CfT Stable: look at the Stable release list ---------
@@ -197,7 +207,7 @@ AGE_HOURS=$(( (AGE_S % 86400) / 3600 ))
 
 # 10#: a leading zero (MAX_AGE_DAYS=08) must not be read as octal.
 if [ "$AGE_S" -gt $(( 10#$MAX_AGE_DAYS * 86400 )) ]; then
-  fail "The pinned Chrome ${PIN} has been behind a newer Stable build for more than ${MAX_AGE_DAYS} days: the oldest newer one, ${OLDEST_VERSION}, has been out ${AGE_DAYS}d ${AGE_HOURS}h (current Stable ${STABLE}). Bump PUPPETEER_CHROME_VERSION in service/Dockerfile (AGENTS.md also describes dropping the pin once puppeteer's own Chrome has caught up), let CI render with it, then release: the fix only reaches users with a release."
+  fail "The pinned Chrome ${PIN} has been behind a newer Stable build for more than ${MAX_AGE_DAYS} days: the oldest newer one, ${OLDEST_VERSION}, has been out ${AGE_DAYS}d ${AGE_HOURS}h (current Stable ${STABLE}). Bump PUPPETEER_CHROME_VERSION in service/Dockerfile, let CI render with it, then release: the fix only reaches users with a release."
 fi
 
 echo "::notice::The pinned Chrome ${PIN} is behind Stable ${STABLE}; the oldest newer build (${OLDEST_VERSION}) was released ${AGE_DAYS} day(s) ago (limit ${MAX_AGE_DAYS}). Bump PUPPETEER_CHROME_VERSION soon."

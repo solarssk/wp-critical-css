@@ -13,7 +13,7 @@ ENV UV_THREADPOOL_SIZE=16
 # Renovate proposes this pin only; Dependabot manages npm and the Node base.
 # The separate freshness workflow still alerts if Stable is >7 days ahead.
 # Keep the ENV assignment on its own line for the independent CI assertion.
-ENV PUPPETEER_CHROME_VERSION=160.0.8195.19
+ENV PUPPETEER_CHROME_VERSION=159.0.8154.59
 ENV PUPPETEER_CACHE_DIR=/home/pptruser/.cache/puppeteer \
 	PUPPETEER_CHROME_HEADLESS_SHELL_SKIP_DOWNLOAD=true
 

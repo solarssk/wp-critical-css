@@ -9,7 +9,7 @@ name: Chrome freshness
 # upstream outage only warns, an API that changed shape fails). A red run means:
 # review the Chrome-only Renovate PR (or bump the pin if Renovate is unavailable),
 # let CI render with it, release - the fix
-# only reaches users with a release. Not a merge gate and not a required check.
+# only reaches users with a release. The daily job is not a merge gate; the required Docker smoke job separately validates every changed pin against live Stable.
 on:
   schedule:
     - cron: "17 7 * * *" # daily, off the :00 minute that GitHub's scheduler delays or drops under load

@@ -47,7 +47,7 @@ After upgrading, run a sweep ([Getting Started](Getting-Started#6-backfill-exist
 
 ## Why updating matters
 
-The service loads your pages in headless Chrome. The Chrome build is **pinned** in the image to a recent Stable release, and a fix for a Chrome vulnerability reaches you only inside a new release. The project checks the pin against Chrome's current Stable build every day and flags a pin that has fallen more than 7 days behind. A Chrome-only Renovate configuration proposes pin updates once the repository's Renovate GitHub App is enabled. Node and npm dependency updates remain with Dependabot. All browser updates must pass real-render and security tests; you still have to pull the release.
+The service loads your pages in headless Chrome. The Chrome build is **pinned** in the image to a recent Stable release, and a fix for a Chrome vulnerability reaches you only inside a new release. The project checks the pin against Chrome's current Stable build every day and flags a pin that has fallen more than 7 days behind. A Chrome-only Renovate configuration proposes pin updates once the repository's Renovate GitHub App is enabled. Node and npm dependency updates remain with Dependabot. All browser updates must match the live official Stable feed and pass real-render and security tests; you still have to pull the release.
 
 The weekly container scan checks the **published `latest` image**, not a fresh build of `main`. A security fix merged to `main` does not repair that image: the alert remains valid until a new release is published. Then pull and recreate your service; an already-running container does not update itself.
 
