@@ -2,7 +2,8 @@ name: Read public Sonar annotations (temporary)
 on:
   pull_request:
     branches: [main]
-permissions: {}
+permissions:
+  checks: read
 jobs:
   annotations:
     if: github.head_ref == 'fix/chrome-stable-gate' && github.event.pull_request.head.repo.full_name == github.repository
@@ -10,6 +11,8 @@ jobs:
     timeout-minutes: 3
     steps:
       - name: Read four public check annotations
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -fsSL --retry 2 --max-time 30 'https://api.github.com/repos/solarssk/wp-critical-css/check-runs/149838246933/annotations?per_page=100' | jq -c '.[] | {path,start_line,end_line,title,message,annotation_level}'
+          gh api 'repos/solarssk/wp-critical-css/check-runs/149838246933/annotations?per_page=100' | jq -c '.[] | {path,start_line,end_line,title,message,annotation_level}'
