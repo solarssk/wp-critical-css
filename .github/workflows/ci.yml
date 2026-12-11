@@ -222,14 +222,14 @@ jobs:
       - name: Test Chrome Stable validation policy
         run: bash scripts/test-chrome-freshness.sh
 
-      # Only pin changes must equal today\'s Stable. Unrelated dependency PRs
+      # Only pin changes must equal today's Stable. Unrelated dependency PRs
       # retain the independent daily seven-day freshness policy.
       - name: Validate changed Chrome pin against live Stable
-        if: github.event_name == \'pull_request\'
+        if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          BASE_PIN="$(git show HEAD^1:service/Dockerfile | sed -n \'s/^ENV PUPPETEER_CHROME_VERSION=//p\')"
-          NEW_PIN="$(sed -n \'s/^ENV PUPPETEER_CHROME_VERSION=//p\' service/Dockerfile)"
+          BASE_PIN="$(git show HEAD^1:service/Dockerfile | sed -n 's/^ENV PUPPETEER_CHROME_VERSION=//p')"
+          NEW_PIN="$(sed -n 's/^ENV PUPPETEER_CHROME_VERSION=//p' service/Dockerfile)"
           if [ "$BASE_PIN" != "$NEW_PIN" ]; then
             REQUIRE_CURRENT_STABLE=1 bash scripts/check-chrome-freshness.sh
           else
