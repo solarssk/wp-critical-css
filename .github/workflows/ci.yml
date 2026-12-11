@@ -217,6 +217,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # PR merge commit and its base parent for the pin comparison
+
+      - name: Test Chrome Stable validation policy
+        run: bash scripts/test-chrome-freshness.sh
+
+      # Only pin changes must equal today's Stable. Unrelated dependency PRs
+      # retain the independent daily seven-day freshness policy.
+      - name: Validate changed Chrome pin against live Stable
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          BASE_PIN="$(git show HEAD^1:service/Dockerfile | sed -n 's/^ENV PUPPETEER_CHROME_VERSION=//p')"
+          NEW_PIN="$(sed -n 's/^ENV PUPPETEER_CHROME_VERSION=//p' service/Dockerfile)"
+          if [ "$BASE_PIN" != "$NEW_PIN" ]; then
+            REQUIRE_CURRENT_STABLE=1 bash scripts/check-chrome-freshness.sh
+          else
+            echo "Chrome pin unchanged; daily freshness policy remains active."
+          fi
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
