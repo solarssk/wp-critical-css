@@ -58,11 +58,12 @@ fail() { # message
 }
 
 warn_exit() { # message
-  if [ "$REQUIRE_CURRENT_STABLE" = 1 ]; then
-    fail "$1 Strict Stable verification cannot proceed."
+  local message="$1"
+  if [[ "$REQUIRE_CURRENT_STABLE" == 1 ]]; then
+    fail "$message Strict Stable verification cannot proceed."
   fi
-  echo "::warning::$1"
-  summary "$1"
+  echo "::warning::$message"
+  summary "$message"
   exit 0
 }
 
@@ -134,7 +135,7 @@ if [ "$PIN" = "$STABLE" ]; then
   exit 0
 fi
 
-if [ "$REQUIRE_CURRENT_STABLE" = 1 ]; then
+if [[ "$REQUIRE_CURRENT_STABLE" == 1 ]]; then
   fail "Chrome pin changes must use the current Chrome for Testing Stable build: pinned ${PIN}, Stable ${STABLE}. Check the official Stable feed and update the pin before merging."
 fi
 

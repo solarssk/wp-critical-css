@@ -16,7 +16,7 @@ check() {
   local name="$1" pin="$2" strict="$3" expected="$4" result=0
   printf 'ENV PUPPETEER_CHROME_VERSION=%s\n' "$pin" > "$DOCKERFILE"
   REQUIRE_CURRENT_STABLE="$strict" bash scripts/check-chrome-freshness.sh > "$tmp/output" 2>&1 || result=$?
-  if [ "$result" != "$expected" ]; then
+  if [[ "$result" != "$expected" ]]; then
     cat "$tmp/output" >&2
     echo "FAIL: $name (expected $expected, got $result)" >&2
     exit 1
