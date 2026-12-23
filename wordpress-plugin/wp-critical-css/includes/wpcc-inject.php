@@ -22,7 +22,7 @@ add_action( 'wp_head', 'wpcc_inline_critical_css', 1 );
 
 if ( ! function_exists( 'wpcc_inline_critical_css' ) ) {
 	function wpcc_inline_critical_css() { // NOSONAR php:S100 - WordPress Coding Standards mandate snake_case; matches every other function in this plugin
-		if ( is_admin() ) {
+		if ( is_admin() || ( is_singular() && get_post_meta( get_queried_object_id(), '_wpcc_excluded', true ) ) ) {
 			return;
 		}
 
@@ -86,7 +86,7 @@ if ( ! function_exists( 'wpcc_defer_stylesheet' ) ) {
 	 */
 	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- $handle is a required part of the style_loader_tag filter's own signature; same reasoning as the NOSONAR S1172 note below.
 	function wpcc_defer_stylesheet( $html, $handle ) { // NOSONAR php:S100,S1142,S1172 - WordPress Coding Standards mandate snake_case; each return is a distinct short-circuit ("nothing to defer" / "not a stylesheet tag" / "media already excludes it"), not a single-exit candidate; $handle is a required part of the style_loader_tag filter's own signature, see the docblock above
-		if ( empty( $GLOBALS['wpcc_critical_css_active'] ) || is_admin() ) {
+		if ( empty( $GLOBALS['wpcc_critical_css_active'] ) || is_admin() || get_option( 'wpcc_disable_defer' ) ) {
 			return $html;
 		}
 

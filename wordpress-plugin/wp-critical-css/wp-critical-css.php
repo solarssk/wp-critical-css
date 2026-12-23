@@ -42,3 +42,5 @@ if ( ! function_exists( 'wpcc_admin_notice_missing_secret' ) ) {
 	}
 }
 add_action( 'admin_notices', 'wpcc_admin_notice_missing_secret' );
+
+require_once __DIR__ . '/includes/wpcc-dashboard.php';

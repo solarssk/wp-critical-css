@@ -173,3 +173,5 @@ back to loading render-blocking, exactly as before it existed.
 ### Queue admission and delivery
 
 The authenticated POST /status reports queue utilisation without rendering. WordPress distinguishes cron scheduling, retries, queue admission and receiver writes. Neither direction follows redirects with the shared header. The callback wpcc_css_stored runs after storage, with an integer post ID or a front-page option prefix. Partial writes preserve the other viewport for compatibility but do not enable stylesheet deferral.
+
+The dashboard uses WordPress admin-post, a nonce, manage_options and edit_post for individual changes. A cached Site Health probe shares the authenticated status request. Elementor document saves coalesce with normal publication events. WP Rocket receives a targeted URL purge after a delivery or local change when its API is available.

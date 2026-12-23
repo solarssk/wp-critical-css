@@ -2,7 +2,7 @@
 /**
  * Notify the self-hosted critical-CSS generator when a post is published or updated. Part of the WP Critical CSS plugin - loaded from the main wp-critical-css.php file, one of four includes (trigger / receiver / inject / shared) - see the repo's README for the full architecture and the companion Node service that actually renders pages and extracts CSS.
  *
- * Notifies the generator via WP-Cron, not directly from save_post, so publishing is never slowed down by CSS generation - see the note in wpcc_send_webhook() below for why a direct call doesn't actually achieve that despite 'blocking' => false.
+ * Notifies the generator via WP-Cron, not directly from save_post, so publishing is never slowed down by CSS generation.
  *
  * WPCC_SHARED_SECRET must be defined in wp-config.php (same convention as AUTH_KEY/DB credentials - a real secret has no business living in a tracked plugin file). If it's missing, this plugin fails closed: no webhook is sent, rather than silently falling back to a baked-in value.
  */
@@ -35,7 +35,7 @@ if ( ! function_exists( 'wpcc_schedule_notify' ) ) {
 			return;
 		}
 
-		if ( 'publish' !== $post->post_status ) {
+		if ( 'publish' !== $post->post_status || get_option( 'wpcc_disable_auto' ) || get_post_meta( $post_id, '_wpcc_excluded', true ) ) {
 			return;
 		}
 
@@ -123,7 +123,7 @@ function wpcc_generator_request( $payload = null ) {
 }
 
 function wpcc_send_webhook( $post_id, $attempt = 0 ) {
-	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET || ! wpcc_receiver_post_is_eligible( $post_id ) ) {
+	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET || ! wpcc_receiver_post_is_eligible( $post_id ) || get_post_meta( $post_id, '_wpcc_excluded', true ) ) {
 		return;
 	}
 	if ( $attempt && 'retry' !== get_post_meta( $post_id, '_wpcc_state', true ) ) {

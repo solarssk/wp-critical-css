@@ -1,0 +1,353 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+function wpcc_admin_url() {
+	return admin_url( 'options-general.php?page=wpcc' );
+}
+
+function wpcc_register_dashboard() {
+	$hook = add_options_page( 'Critical CSS', 'Critical CSS', 'manage_options', 'wpcc', 'wpcc_dashboard' );
+	add_action( 'load-' . $hook, 'wpcc_dashboard_assets' );
+}
+
+function wpcc_dashboard_assets() {
+	wp_enqueue_style( 'wpcc-dashboard', plugins_url( '../assets/dashboard.css', __FILE__ ), array(), '0.3.0' );
+}
+
+add_action( 'admin_menu', 'wpcc_register_dashboard' );
+
+function wpcc_probe() {
+	$response = wpcc_generator_request();
+	$data     = json_decode( wp_remote_retrieve_body( $response ), true );
+	$code     = (int) wp_remote_retrieve_response_code( $response );
+	$valid    = 200 === $code && 'ok' === ( $data['status'] ?? '' )
+		&& is_int( $data['queueLength'] ?? null ) && is_int( $data['capacity'] ?? null )
+		&& $data['queueLength'] >= 0 && $data['capacity'] > 0;
+	$result   = array(
+		'ok'       => $valid,
+		'code'     => $code,
+		'length'   => $valid ? $data['queueLength'] : 0,
+		'capacity' => $valid ? $data['capacity'] : 0,
+		'time'     => time(),
+	);
+	set_transient( 'wpcc_probe', $result, 5 * MINUTE_IN_SECONDS );
+	return $result;
+}
+
+function wpcc_health_checks( $tests ) {
+	$tests['async']['wpcc_generator'] = array(
+		'label'             => __( 'Critical CSS generator', 'wp-critical-css' ),
+		'test'              => 'wpcc_generator',
+		'async_direct_test' => 'wpcc_health_result',
+	);
+	return $tests;
+}
+
+function wpcc_health_result() {
+	$result = get_transient( 'wpcc_probe' );
+	if ( ! $result ) {
+		$result = wpcc_probe();
+	}
+	return array(
+		'label'       => $result['ok'] ? __( 'Critical CSS generator connected', 'wp-critical-css' ) : __( 'Check the Critical CSS generator connection', 'wp-critical-css' ),
+		'status'      => $result['ok'] ? 'good' : 'recommended',
+		'badge'       => array(
+			'label' => __( 'Performance', 'wp-critical-css' ),
+			'color' => 'blue',
+		),
+		'description' => '<p>' . esc_html__( 'Checks authenticated access to the generator queue. Rendering and delivery are separate steps.', 'wp-critical-css' ) . '</p>',
+		'actions'     => '',
+		'test'        => 'wpcc_generator',
+	);
+}
+
+function wpcc_health_ajax() {
+	check_ajax_referer( 'health-check-site-status' );
+	if ( ! current_user_can( 'view_site_health_checks' ) ) {
+		wp_send_json_error( null, 403 );
+	}
+	wp_send_json_success( wpcc_health_result() );
+}
+
+add_filter( 'site_status_tests', 'wpcc_health_checks' );
+add_action( 'wp_ajax_health-check-wpcc_generator', 'wpcc_health_ajax' );
+
+function wpcc_post_snapshot( $post_id ) {
+	$prefix  = wpcc_front_page_option_prefix( wpcc_webhook_permalink( $post_id ) );
+	$read    = static function ( $key ) use ( $prefix, $post_id ) {
+		return $prefix ? get_option( $prefix . $key, '' ) : get_post_meta( $post_id, '_wpcc_critical_css_' . $key, true );
+	};
+	$mobile  = strlen( (string) $read( 'mobile' ) );
+	$desktop = strlen( (string) $read( 'desktop' ) );
+	$stamp   = (int) $read( 'generated_at' );
+	$partial = $prefix ? get_option( $prefix . 'partial' ) : get_post_meta( $post_id, '_wpcc_partial', true );
+	$state   = get_post_meta( $post_id, '_wpcc_state', true );
+	$asked   = (int) get_post_meta( $post_id, '_wpcc_requested', true );
+	if ( $prefix && $stamp && $stamp >= $asked ) {
+		$state = '';
+	}
+	if ( get_post_meta( $post_id, '_wpcc_excluded', true ) ) {
+		$state = 'excluded';
+	} elseif ( ! $state ) {
+		$state = $mobile || $desktop ? 'partial' : 'missing';
+		if ( $mobile && $desktop && ! $partial ) {
+			$state = 'ready';
+		}
+	} elseif ( 'failed' !== $state && time() - $asked > HOUR_IN_SECONDS ) {
+		$state = 'overdue';
+	}
+	return compact( 'state', 'mobile', 'desktop', 'stamp', 'prefix' );
+}
+
+function wpcc_state_labels() {
+	return array(
+		'ready'     => __( 'Ready', 'wp-critical-css' ),
+		'missing'   => __( 'Missing', 'wp-critical-css' ),
+		'partial'   => __( 'Partial', 'wp-critical-css' ),
+		'failed'    => __( 'Failed', 'wp-critical-css' ),
+		'retry'     => __( 'Retry scheduled', 'wp-critical-css' ),
+		'scheduled' => __( 'Scheduled', 'wp-critical-css' ),
+		'sending'   => __( 'Sending', 'wp-critical-css' ),
+		'queued'    => __( 'Queued', 'wp-critical-css' ),
+		'overdue'   => __( 'No confirmation', 'wp-critical-css' ),
+		'excluded'  => __( 'Excluded', 'wp-critical-css' ),
+	);
+}
+
+function wpcc_purge_url( $url ) {
+	if ( $url && function_exists( 'rocket_clean_files' ) && ! get_option( 'wpcc_disable_purge' ) ) {
+		rocket_clean_files( array( $url ) );
+	}
+}
+
+function wpcc_apply_action( $post_id, $operation ) {
+	if ( ! wpcc_receiver_post_is_eligible( $post_id ) || ! current_user_can( 'edit_post', $post_id ) || ! current_user_can( 'manage_options' ) ) {
+		return false;
+	}
+	$url    = wpcc_webhook_permalink( $post_id );
+	$prefix = wpcc_front_page_option_prefix( $url );
+	if ( 'generate' === $operation ) {
+		if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET || get_post_meta( $post_id, '_wpcc_excluded', true ) ) {
+			return false;
+		}
+		return wpcc_queue_post( $post_id );
+	}
+	if ( 'clear' === $operation ) {
+		foreach ( array( 'mobile', 'desktop', 'shared_plan', 'generated_at' ) as $key ) {
+			if ( $prefix ) {
+				delete_option( $prefix . $key );
+			} else {
+				delete_post_meta( $post_id, '_wpcc_critical_css_' . $key );
+			}
+		}
+		if ( $prefix ) {
+			delete_option( $prefix . 'partial' );
+		}
+		delete_post_meta( $post_id, '_wpcc_partial' );
+	} elseif ( 'exclude' === $operation || 'include' === $operation ) {
+		update_post_meta( $post_id, '_wpcc_excluded', (int) ( 'exclude' === $operation ) );
+	} else {
+		return false;
+	}
+	delete_post_meta( $post_id, '_wpcc_state' );
+	wp_clear_scheduled_hook( 'wpcc_dispatch_webhook', array( $post_id ) );
+	wpcc_purge_url( $url );
+	return true;
+}
+
+function wpcc_handle_actions() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'Access denied.', 'wp-critical-css' ) );
+	}
+	check_admin_referer( 'wpcc_manage' );
+	$operation = isset( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : '';
+	$ids       = isset( $_POST['items'] ) ? array_unique( array_map( 'absint', (array) wp_unslash( $_POST['items'] ) ) ) : array();
+	$done      = 0;
+	if ( 'probe' === $operation ) {
+		wpcc_probe();
+	} elseif ( 'settings' === $operation ) {
+		foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto' ) as $key ) {
+			update_option( 'wpcc_' . $key, (int) isset( $_POST[ $key ] ) );
+		}
+		$done = 1;
+	} elseif ( count( $ids ) <= 15 ) {
+		foreach ( $ids as $post_id ) {
+			$done += (int) wpcc_apply_action( $post_id, $operation );
+		}
+	}
+	wp_safe_redirect( add_query_arg( 'wpcc_done', $done, wpcc_admin_url() ) );
+	exit;
+}
+
+add_action( 'admin_post_wpcc_manage', 'wpcc_handle_actions' );
+
+function wpcc_form_fields() {
+	wp_nonce_field( 'wpcc_manage' );
+	echo '<input type="hidden" name="action" value="wpcc_manage">';
+}
+
+function wpcc_editor_box( $post ) {
+	if ( ! current_user_can( 'manage_options' ) || ! wpcc_receiver_post_is_eligible( $post->ID ) ) {
+		return;
+	}
+	$row = wpcc_post_snapshot( $post->ID );
+	echo '<p><strong>' . esc_html( wpcc_state_labels()[ $row['state'] ] ) . '</strong></p>';
+	echo '<p>' . esc_html( size_format( $row['mobile'], 1 ) . ' / ' . size_format( $row['desktop'], 1 ) ) . '</p>';
+	echo '<a class="button" href="' . esc_url( add_query_arg( 'wpcc_post', $post->ID, wpcc_admin_url() ) ) . '">' . esc_html__( 'Manage Critical CSS', 'wp-critical-css' ) . '</a>';
+}
+
+function wpcc_register_editor_box() {
+	if ( current_user_can( 'manage_options' ) ) {
+		add_meta_box( 'wpcc-status', 'Critical CSS', 'wpcc_editor_box', array( 'post', 'page' ), 'side' );
+	}
+}
+
+add_action( 'add_meta_boxes', 'wpcc_register_editor_box' );
+
+function wpcc_dashboard() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	// Read-only table filters. All writes go through the nonce-protected admin-post handler.
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended
+	$page_num = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+	$search   = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+	$selected = isset( $_GET['wpcc_post'] ) ? absint( $_GET['wpcc_post'] ) : 0;
+	$done     = isset( $_GET['wpcc_done'] ) ? absint( $_GET['wpcc_done'] ) : null;
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	$list = new WP_Query(
+		array(
+			'post_type'      => array( 'post', 'page' ),
+			'post_status'    => 'publish',
+			'posts_per_page' => 15,
+			'paged'          => $page_num,
+			'orderby'        => 'modified',
+			'p'              => $selected,
+			's'              => $search,
+		)
+	);
+	$probe    = get_transient( 'wpcc_probe' );
+	$last     = (int) get_option( 'wpcc_last_delivery' );
+	$endpoint = admin_url( 'admin-post.php' );
+	$labels   = wpcc_state_labels();
+	$cards    = array(
+		__( 'Generator', 'wp-critical-css' )     => $probe ? ( $probe['ok'] ? __( 'Connected', 'wp-critical-css' ) : __( 'Check connection', 'wp-critical-css' ) . ' (' . $probe['code'] . ')' ) : __( 'Not checked', 'wp-critical-css' ),
+		__( 'Queue', 'wp-critical-css' )         => ! empty( $probe['ok'] ) ? $probe['length'] . ' / ' . $probe['capacity'] : '—',
+		__( 'Last delivery', 'wp-critical-css' ) => $last ? wp_date( 'Y-m-d H:i', $last ) : '—',
+	);
+	?>
+	<div class="wrap wpcc">
+		<header><h1>Critical CSS</h1>
+			<form method="post" action="<?php echo esc_url( $endpoint ); ?>">
+				<?php wpcc_form_fields(); ?>
+				<button class="button" name="operation" value="probe"><?php esc_html_e( 'Check connection', 'wp-critical-css' ); ?></button>
+			</form>
+		</header>
+		<?php if ( null !== $done && $done ) : ?>
+			<p role="status"><?php echo esc_html__( 'Actions completed', 'wp-critical-css' ) . ' · ' . esc_html( $done ); ?></p>
+		<?php endif; ?>
+		<section class="wpcc-cards">
+			<?php foreach ( $cards as $label => $value ) : ?>
+				<div><small><?php echo esc_html( $label ); ?></small><strong><?php echo esc_html( $value ); ?></strong></div>
+			<?php endforeach; ?>
+		</section>
+		<?php if ( $probe ) : ?>
+			<p><?php echo esc_html__( 'Queue checked', 'wp-critical-css' ) . ' · ' . esc_html( wp_date( 'H:i:s', $probe['time'] ) ); ?></p>
+		<?php endif; ?>
+		<section class="wpcc-panel">
+			<header><h2><?php esc_html_e( 'Posts and pages', 'wp-critical-css' ); ?> · <?php echo esc_html( number_format_i18n( $list->found_posts ) ); ?></h2>
+				<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
+					<input type="hidden" name="page" value="wpcc">
+					<input type="search" name="s" aria-label="<?php esc_attr_e( 'Search posts', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
+					<button class="button"><?php esc_html_e( 'Search', 'wp-critical-css' ); ?></button>
+				</form>
+			</header>
+			<form method="post" action="<?php echo esc_url( $endpoint ); ?>">
+				<?php wpcc_form_fields(); ?>
+				<div class="wpcc-scroll">
+				<table class="widefat">
+					<thead><tr>
+						<th><?php esc_html_e( 'Title', 'wp-critical-css' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'wp-critical-css' ); ?></th>
+						<th><?php esc_html_e( 'Mobile', 'wp-critical-css' ); ?></th>
+						<th><?php esc_html_e( 'Desktop', 'wp-critical-css' ); ?></th>
+						<th><?php esc_html_e( 'Generated', 'wp-critical-css' ); ?></th>
+					</tr></thead>
+					<tbody>
+					<?php foreach ( $list->posts as $item ) : ?>
+						<?php
+						$row  = wpcc_post_snapshot( $item->ID );
+						$lang = apply_filters(
+							'wpml_element_language_code',
+							null,
+							array(
+								'element_id'   => $item->ID,
+								'element_type' => $item->post_type,
+							)
+						);
+						?>
+						<tr>
+							<td><label><input type="checkbox" name="items[]" value="<?php echo esc_attr( $item->ID ); ?>" <?php checked( $selected, $item->ID ); ?>>
+							<?php echo esc_html( '' === $item->post_title ? '#' . $item->ID : get_the_title( $item ) ); ?></label>
+							<?php echo esc_html( strtoupper( (string) $lang ) ); ?></td>
+							<td><span class="wpcc-pill wpcc-<?php echo esc_attr( $row['state'] ); ?>"><?php echo esc_html( $labels[ $row['state'] ] ); ?></span></td>
+							<td><?php echo esc_html( size_format( $row['mobile'], 1 ) ); ?></td>
+							<td><?php echo esc_html( size_format( $row['desktop'], 1 ) ); ?></td>
+							<td><?php echo esc_html( $row['stamp'] ? wp_date( 'Y-m-d H:i', $row['stamp'] ) : '—' ); ?></td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+				</div>
+				<header>
+					<div>
+						<select name="operation" aria-label="<?php esc_attr_e( 'Action for selected posts', 'wp-critical-css' ); ?>">
+							<option value="generate"><?php esc_html_e( 'Regenerate', 'wp-critical-css' ); ?></option>
+							<option value="exclude"><?php esc_html_e( 'Exclude', 'wp-critical-css' ); ?></option>
+							<option value="include"><?php esc_html_e( 'Include', 'wp-critical-css' ); ?></option>
+							<option value="clear"><?php esc_html_e( 'Clear stored CSS', 'wp-critical-css' ); ?></option>
+						</select>
+						<button class="button button-primary"><?php esc_html_e( 'Apply to selection', 'wp-critical-css' ); ?></button>
+					</div>
+					<nav><?php echo wp_kses_post( paginate_links(
+						array(
+							'total'   => $list->max_num_pages,
+							'current' => $page_num,
+						)
+					) ); ?></nav>
+				</header>
+			</form>
+		</section>
+		<details class="wpcc-panel">
+			<summary><?php esc_html_e( 'Settings and integrations', 'wp-critical-css' ); ?></summary>
+			<form method="post" action="<?php echo esc_url( $endpoint ); ?>">
+				<?php wpcc_form_fields(); ?>
+				<?php
+				$options = array(
+					'disable_auto'  => __( 'Pause generation on publish and update', 'wp-critical-css' ),
+					'disable_defer' => __( 'Keep stylesheets blocking', 'wp-critical-css' ),
+					'disable_purge' => __( 'Disable WP Rocket URL purges', 'wp-critical-css' ),
+				);
+				foreach ( $options as $key => $label ) :
+					?>
+					<p><label><input type="checkbox" name="<?php echo esc_attr( $key ); ?>" <?php checked( get_option( 'wpcc_' . $key ), 1 ); ?>><?php echo esc_html( $label ); ?></label></p>
+				<?php endforeach; ?>
+				<button class="button" name="operation" value="settings"><?php esc_html_e( 'Save settings', 'wp-critical-css' ); ?></button>
+			</form>
+		</details>
+	</div>
+	<?php
+}
+
+// Elementor can finish a document save after the normal save_post hook.
+function wpcc_elementor_saved( $document ) {
+	$post_id = $document->get_main_id();
+	$post    = get_post( $post_id );
+	if ( $post && wpcc_receiver_post_is_eligible( $post_id ) ) {
+		wpcc_schedule_notify( $post_id, $post, true );
+	}
+}
+
+add_action( 'elementor/document/after_save', 'wpcc_elementor_saved' );

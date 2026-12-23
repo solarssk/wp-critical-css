@@ -252,6 +252,7 @@ function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each 
 	if ( '' !== $front_page_prefix ) {
 		wpcc_receiver_store_front_page_css( $css_mobile, $css_desktop, $front_page_prefix, $shared_plan );
 			wpcc_delivery_complete( $front_page_prefix, $css_mobile, $css_desktop );
+			wpcc_purge_url( $url );
 		return new WP_REST_Response(
 			array(
 				'status' => 'stored',
@@ -285,7 +286,8 @@ function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each 
 	}
 
 	wpcc_receiver_store_css( $post_id, $css_mobile, $css_desktop, $shared_plan );
-		wpcc_delivery_complete( $post_id, $css_mobile, $css_desktop );
+		wpcc_delivery_complete( (int) $post_id, $css_mobile, $css_desktop );
+		wpcc_purge_url( wpcc_webhook_permalink( $post_id ) );
 
 	return new WP_REST_Response(
 		array(

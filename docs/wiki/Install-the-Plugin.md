@@ -52,3 +52,11 @@ gh attestation verify "wp-critical-css-${VERSION}.zip" \
 This verifies the artifact digest, the workflow, the source tag and the GitHub-hosted runner. The companion `.zip.intoto.jsonl` asset contains the same signed in-toto DSSE envelope; use the full `.attestation.json` bundle for the command above. Provenance is best effort, like signing: if the assets are absent, the release has no attached provenance. See the [deployment guide](https://github.com/solarssk/wp-critical-css/blob/main/docs/DEPLOYMENT.md#5-install-the-plugin) for retry constraints.
 
 GitHub Artifact Attestations provides signed build provenance for the container image digest shared by GHCR and Docker Hub.
+
+## Dashboard
+
+Open **Settings → Critical CSS** with an administrator account. Check connection tests the configured generator using its sibling /status endpoint. The queue reading expires after five minutes. Last delivery records the most recent receiver write since installing this version. Site Health also runs this check.
+
+Select up to 15 published posts or pages and choose Regenerate, Exclude, Include or Clear stored CSS. The editor sidebar links to a preselected row. Exclusion stops automatic requests and inline output for that post. A sweep can still refresh the stored copy. Clearing is not permanent if a render is already running. A partial result keeps regular stylesheets blocking. No confirmation means the request is over an hour old without a matching delivery.
+
+The settings let you pause save-triggered generation, keep stylesheets blocking for strict CSP, or disable targeted WP Rocket purges. Refresh the page cache after changing global settings. Elementor document saves use the same cron hook. WPML language codes appear next to titles. The list covers published posts and pages, not an index of latest posts without a page ID.
