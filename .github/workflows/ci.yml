@@ -246,8 +246,21 @@ jobs:
           push: false
           load: true
           tags: wp-critical-css:ci
+          # Release candidates must exercise the same fresh Debian upgrade as publishing.
+          build-args: |
+            APT_REFRESH=${{ startsWith(github.head_ref, 'release/') && format('{0}-{1}', github.run_id, github.run_attempt) || 'ci' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Check release candidate packages before tagging
+        if: startsWith(github.head_ref, 'release/')
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: wp-critical-css:ci
+          scanners: vuln
+          format: table
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          ignore-unfixed: true
 
       # A build that succeeds doesn't prove the image works - Puppeteer
       # needs more than "Chrome is present somewhere in the filesystem", so

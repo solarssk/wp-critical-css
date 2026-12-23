@@ -6,7 +6,7 @@
  *
  * Auth is a shared secret in a custom header, not WP's cookie/nonce auth - this is a machine-to-machine call from a container with no WP user account. permission_callback is intentionally public; the real check happens inside the handler via hash_equals() (timing-safe).
  *
- * SECURITY: this route is reachable from the public internet like any other WP REST route unless you scope it off at your reverse proxy/CDN - only the generator's own /generate endpoint is assumed internal-only. The shared secret is the sole gate, so treat it like any other credential: it must come from WPCC_SHARED_SECRET in wp-config.php, never hardcoded here (this file is meant to be tracked in git). If it's missing, every request is rejected - no fallback default. CSS is also stripped of any `</style` sequence and any `@import` statement before storage (see wpcc_sanitize_css()) so that even a compromised secret can't be used to break out of the inline <style> tag this gets echoed into later, or pull in a remote stylesheet - defense in depth, not the only check. `url(...)` is deliberately left untouched: real critical CSS legitimately contains it (hero background-images, @font-face src), and stripping it would break correctly-generated output for the one thing this plugin exists to do - see docs/SECURITY-CONTROLS.md for the reasoning behind that tradeoff.
+ * SECURITY: this route is reachable from the public internet like any other WP REST route unless you scope it off at your reverse proxy/CDN - only the generator's own /generate endpoint is assumed internal-only. The shared secret is the sole gate, so treat it like any other credential: it must come from the encrypted connection or WPCC_SHARED_SECRET in wp-config.php, never hardcoded here (this file is meant to be tracked in git). If it's missing, every request is rejected - no fallback default. CSS is also stripped of any `</style` sequence and any `@import` statement before storage (see wpcc_sanitize_css()) so that even a compromised secret can't be used to break out of the inline <style> tag this gets echoed into later, or pull in a remote stylesheet - defense in depth, not the only check. `url(...)` is deliberately left untouched: real critical CSS legitimately contains it (hero background-images, @font-face src), and stripping it would break correctly-generated output for the one thing this plugin exists to do - see docs/SECURITY-CONTROLS.md for the reasoning behind that tradeoff.
  *
  * Payload size is capped and the route is rate-limited per caller IP (see WPCC_RECEIVER_MAX_CSS_BYTES / WPCC_RECEIVER_RATE_LIMIT below) so a compromised secret can't be used to bloat wp_postmeta with oversized or rapid-fire writes - a "few tens of KB" render is typical, but not universal: a real page built with a widget-heavy builder (Elementor forms/containers being the confirmed case) has been observed producing close to 205KB of genuinely-necessary critical CSS for a single viewport, and the cap has to sit comfortably above that, not just above the typical case.
  */
@@ -84,7 +84,7 @@ if ( ! function_exists( 'wpcc_receiver_auth_rate_limited' ) ) {
 
 if ( ! function_exists( 'wpcc_receiver_write_rate_limited' ) ) {
 	/**
-	 * Bounds total write volume from a VALID secret - the DB-bloat-DoS control. Deliberately a single global bucket, not per-IP: there is exactly one valid WPCC_SHARED_SECRET for the whole site by design (see wpcc-trigger.php/wp-config.php), so "per caller" was never the right shape for this cap in the first place - a global counter maps directly onto "how fast can the one valid secret be used to write", and is immune to REMOTE_ADDR being proxy-shared/ambiguous, unlike a per-IP cap would be.
+	 * Bounds total write volume from a VALID secret - the DB-bloat-DoS control. Deliberately a single global bucket, not per-IP: there is exactly one active shared secret for the whole site, so "per caller" was never the right shape for this cap in the first place - a global counter maps directly onto "how fast can the one valid secret be used to write", and is immune to REMOTE_ADDR being proxy-shared/ambiguous, unlike a per-IP cap would be.
 	 *
 	 * @return bool True if authenticated write volume is currently over the limit and this request should be rejected.
 	 */
@@ -118,7 +118,7 @@ if ( ! function_exists( 'wpcc_receiver_auth_error' ) ) {
 	function wpcc_receiver_auth_error( WP_REST_Request $request ) { // NOSONAR php:S100 - WordPress Coding Standards mandate snake_case; matches every other function in this directory
 		$provided_secret = $request->get_header( 'x_wpcc_secret' );
 
-		if ( $provided_secret && hash_equals( WPCC_SHARED_SECRET, $provided_secret ) ) {
+		if ( $provided_secret && hash_equals( wpcc_connection()[1], $provided_secret ) ) {
 			return null;
 		}
 
@@ -196,7 +196,7 @@ if ( ! function_exists( 'wpcc_receiver_store_front_page_css' ) ) {
  * @return WP_REST_Response
  */
 function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each early return is a distinct validation failure with its own HTTP status/message; collapsing them into one exit point would either merge unrelated error codes or need a flag-plus-nesting rewrite, both worse than this guard-clause sequence
-	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET ) {
+	if ( ! wpcc_configured() ) {
 		return new WP_REST_Response( array( 'error' => 'not configured' ), 503 );
 	}
 

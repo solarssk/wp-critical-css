@@ -1,6 +1,6 @@
 # Install the Plugin
 
-The plugin is a normal, installable WordPress plugin. Installing the zip needs no file access to the server; defining the secret in `wp-config.php` does.
+You can install and configure the plugin entirely in wp-admin.
 
 ## Install
 
@@ -8,7 +8,7 @@ The plugin is a normal, installable WordPress plugin. Installing the zip needs n
 2. In wp-admin go to **Plugins > Add New Plugin > Upload Plugin**, choose the zip and click **Install Now**.
 3. Click **Activate**.
 
-Until `WPCC_SHARED_SECRET` is defined in `wp-config.php`, an admin notice says "WP Critical CSS is active but not configured". That is harmless: until the secret is set the plugin sends no requests and refuses deliveries. See [Getting Started](Getting-Started#2-configure-wordpress).
+Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection** and enter both again.
 
 ## What the plugin does
 
@@ -16,7 +16,7 @@ Until `WPCC_SHARED_SECRET` is defined in `wp-config.php`, an admin notice says "
 - Exposes the REST route `/wp-json/wpcc/v1/critical-css`, where the service delivers its result.
 - Inlines the stored CSS into the page and defers the page's stylesheets.
 
-The plugin has no PHP dependencies. Manage generation and delivery in **Settings → Critical CSS**. Set the service URL and shared secret in `wp-config.php` ([Configuration](Configuration#wordpress-settings)).
+Until configured, WordPress sends no generation requests and rejects deliveries. See [Configuration](Configuration#wordpress-settings) for file-based settings and credential storage.
 
 ## Verify the download (optional)
 
@@ -57,15 +57,29 @@ GitHub Artifact Attestations provides signed build provenance for the container 
 
 On upgrade from 0.2.x, the plugin automatically tracks pending WordPress cron jobs at their original scheduled times. You do not need to resave posts or enable sitemap sweeps.
 
-Open **Settings → Critical CSS** with an administrator account or use the Settings link beside the activated plugin. Before you set the secret, this screen shows the setup steps. Reload it after saving the configuration.
+Open **Settings → Critical CSS** with an administrator account or use the Settings link beside the activated plugin. The first visit shows the connection form unless file settings are already active.
 
-The setup guide and dashboard are centered in the space beside the admin menu. On small screens the settings stack in one column and buttons have larger touch targets. Action buttons follow the WordPress reading direction. They appear on the right in left-to-right interfaces and on the left in right-to-left interfaces.
+All dashboard tabs and setup share the same width and margins beside the admin menu. The URL and secret appear side by side when space allows. On small screens the settings stack in one column and buttons have larger touch targets. Action buttons follow the WordPress reading direction. They appear on the right in left-to-right interfaces and on the left in right-to-left interfaces.
 
 **Check connection** tests the configured generator using its sibling /status endpoint. The queue reading expires after five minutes. Last delivery records the most recent receiver write since installing this version. Site Health also runs this check.
 
-Select up to 15 published posts or pages and choose Regenerate, Exclude, Include or Clear stored CSS. The editor sidebar links to a preselected row. Exclusion stops automatic requests and inline output for that post. A sweep can still refresh the stored copy. Clearing is not permanent if a render is already running. A partial result keeps regular stylesheets blocking. No confirmation means the request is over an hour old without a matching delivery.
+**Rows per page** shows 10, 15, 25 (default) or 50 entries in Overview and 15, 25 or 50 in Activity log. Changing the size returns to the first page with current filters. For more than five pages, enter a page number and choose **Go**. The checkbox beside **Posts and pages** selects only the visible rows. Selecting rows replaces search with bulk actions. Regeneration schedules groups of ten at 30-second intervals. A delayed WP-Cron runner can process several groups together. Moving to another page clears the selection. Choose Regenerate, Exclude, Include or Clear stored CSS. The editor sidebar links to a preselected row. Exclusion stops automatic requests and inline output for that post. A sweep can still refresh the stored copy. Clearing is not permanent if a render is already running. A partial result keeps regular stylesheets blocking. No confirmation means the request is over an hour old without a matching delivery.
 
-The settings let you pause save-triggered generation, keep stylesheets blocking for strict CSP, or disable automatic WP Rocket cache clearing. To keep specific styles blocking, enter up to 100 comma-separated WordPress stylesheet handles, such as `theme, forms`. Use the enqueue handle without the HTML ID suffix. Changing **Keep stylesheets blocking** or the set of blocking handles clears the WP Rocket page cache for the site once. Saving unchanged rules does not clear it. If automatic clearing is disabled or unavailable, the dashboard prompts you to clear the page cache manually. Clear any separate CDN cache of HTML as well. Elementor document saves use the same cron hook. WPML language codes appear next to titles. The list covers published posts and pages, not an index of latest posts without a page ID.
+## Settings and diagnostics
+
+**Settings** controls automatic requests after a save. Limit them to posts or pages, or keep both (default). Start immediately by default or delay by 30 seconds, 2 minutes or 5 minutes to allow cache refresh. The first pending job keeps its schedule across repeated saves. Manual regeneration and sweeps ignore the automatic scope and delay. The response timeout for connection checks and queue admission is 3 seconds by default, with 5 and 10 seconds available. It does not change rendering time.
+
+Under **Connection**, choose **Check connection** for a fresh HTTP status, response time and queue reading. The last delivery timestamp covers this site, including previous connections. Regenerate one page to confirm a new delivery. Use **Connection → Edit connection** to replace the URL and secret. Closing the editor discards unsaved input when JavaScript is enabled. The existing secret is never sent to the browser.
+
+Open **Diagnostics** and run **Check connection**. Compare the generator queue with pending WordPress dispatches and retries. A job more than five minutes late warrants checking WP-Cron. If page-triggered cron is disabled, verify your external runner. A successful status check does not verify return delivery. Regenerate a page and check the last delivery time and Activity log. Diagnostics also shows receiver limits and detected integrations.
+
+**Help** links to the GitHub bug template, existing issues, documentation and private reporting instructions. Review the environment summary before copying. It contains versions and integration availability only. If clipboard access is unavailable, copy the selected text manually. No report is sent by the plugin.
+
+The settings let you pause save-triggered generation, keep stylesheets blocking for strict CSP, or disable automatic WP Rocket cache clearing. To keep specific styles blocking, enter up to 100 comma-separated WordPress stylesheet handles, such as `theme, forms`. Use the enqueue handle without the HTML ID suffix. Changing **Keep stylesheets blocking** or the set of blocking handles clears the WP Rocket page cache for the site once. Saving unchanged rules does not clear it. If automatic clearing is disabled or unavailable, the dashboard prompts you to clear the page cache manually. Clear any separate CDN cache of HTML as well. Elementor document saves use the same cron hook. Use **Save settings** below both cards to save all rules together.
+
+In WPML’s **All languages** view, the list counts groups. Each published original is followed by its indented translations. Search matches any version and shows the whole group. **Groups per page** adapts to the number of active languages to keep the page within 50 rows (25 groups for two languages). Select individual rows to act on those versions only. If WPML does not supply its translation join, the list falls back to individual posts.
+
+With WPML active, select the flag or code in **Language** to see published versions of one article. The original appears first, followed by its translations, each with its own CSS status and checkbox. **Back to posts and pages** restores the search, page and row count. The translation view shows up to 50 versions. The list covers published posts and pages, not an index of latest posts without a page ID.
 
 ## Activity log
 

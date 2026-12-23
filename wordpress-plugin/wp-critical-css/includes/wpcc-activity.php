@@ -69,11 +69,17 @@ function wpcc_events() {
 	);
 }
 
-function wpcc_tabs( $log ) {
+function wpcc_tabs( $tab ) {
 	?>
 	<nav class="wpcc-tabs">
-		<a href="<?php echo esc_url( wpcc_admin_url() ); ?>" aria-current="<?php echo $log ? 'false' : 'page'; ?>"><?php esc_html_e( 'Overview', 'wp-critical-css' ); ?></a>
-		<a href="<?php echo esc_url( add_query_arg( 'tab', 'activity', wpcc_admin_url() ) ); ?>" aria-current="<?php echo $log ? 'page' : 'false'; ?>"><?php esc_html_e( 'Activity log', 'wp-critical-css' ); ?></a>
+		<a href="<?php echo esc_url( wpcc_admin_url() ); ?>" aria-current="<?php echo ! $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Overview', 'wp-critical-css' ); ?></a>
+		<a href="<?php echo esc_url( add_query_arg( 'tab', 'activity', wpcc_admin_url() ) ); ?>" aria-current="<?php echo 'activity' === $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Activity log', 'wp-critical-css' ); ?></a>
+		<a href="<?php echo esc_url( add_query_arg( 'tab', 'settings', wpcc_admin_url() ) ); ?>" aria-current="<?php echo 'settings' === $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Settings', 'wp-critical-css' ); ?></a>
+		<?php if ( wpcc_can_connect() ) : ?>
+			<a href="<?php echo esc_url( add_query_arg( 'tab', 'connection', wpcc_admin_url() ) ); ?>" aria-current="<?php echo 'connection' === $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Connection', 'wp-critical-css' ); ?></a>
+		<?php endif; ?>
+		<a href="<?php echo esc_url( add_query_arg( 'tab', 'diagnostics', wpcc_admin_url() ) ); ?>" aria-current="<?php echo 'diagnostics' === $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Diagnostics', 'wp-critical-css' ); ?></a>
+		<a href="<?php echo esc_url( add_query_arg( 'tab', 'help', wpcc_admin_url() ) ); ?>" aria-current="<?php echo 'help' === $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Help', 'wp-critical-css' ); ?></a>
 	</nav>
 	<?php
 }
@@ -183,6 +189,7 @@ function wpcc_filter_events( $events, $filter, $search ) {
 function wpcc_activity( $page_num, $search ) {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only table filter.
 	$filter = isset( $_GET['event'] ) ? sanitize_key( wp_unslash( $_GET['event'] ) ) : '';
+	$size   = wpcc_page_size( true );
 	$events = wpcc_events();
 	$labels = array_intersect_key( wpcc_state_labels(), array_flip( array( 'ready', 'partial', 'failed', 'scheduled', 'queued', 'running', 'retry' ) ) );
 	$rows   = wpcc_filter_events( $events, $filter, $search );
@@ -197,10 +204,15 @@ function wpcc_activity( $page_num, $search ) {
 	wpcc_activity_stats( $events );
 	?>
 	<section class="wpcc-panel wpcc-log">
-		<header><h2><?php esc_html_e( 'Activity log', 'wp-critical-css' ); ?></h2>
+		<header>
+			<div class="wpcc-log-title">
+				<h2><span class="dashicons dashicons-backup" aria-hidden="true"></span><?php esc_html_e( 'Activity log', 'wp-critical-css' ); ?></h2>
+				<span class="wpcc-retention"><?php esc_html_e( 'Last 7 days · Up to 500 events', 'wp-critical-css' ); ?></span>
+			</div>
 			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
 				<input type="hidden" name="page" value="wpcc">
 				<input type="hidden" name="tab" value="activity">
+				<input type="hidden" name="rows" value="<?php echo esc_attr( $size ); ?>">
 				<input type="search" dir="auto" name="s" aria-label="<?php esc_attr_e( 'Page title or #ID', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Page title or #ID', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
 				<select name="event" aria-label="<?php esc_attr_e( 'Event', 'wp-critical-css' ); ?>">
 					<option value=""><?php esc_html_e( 'All events', 'wp-critical-css' ); ?></option>
@@ -224,16 +236,13 @@ function wpcc_activity( $page_num, $search ) {
 			<?php if ( ! $rows ) : ?>
 				<tr><td colspan="5"><?php esc_html_e( 'No matching events.', 'wp-critical-css' ); ?></td></tr>
 			<?php endif; ?>
-			<?php foreach ( array_slice( $rows, ( $page_num - 1 ) * 15, 15 ) as $event ) : ?>
+			<?php foreach ( array_slice( $rows, ( $page_num - 1 ) * $size, $size ) as $event ) : ?>
 				<?php wpcc_activity_row( $event ); ?>
 			<?php endforeach; ?>
 			</tbody>
 		</table>
 		</div>
-		<footer class="wpcc-actions">
-			<?php wpcc_pagination( $page_num, ceil( count( $rows ) / 15 ), $url ); ?>
-			<span><?php esc_html_e( 'Based on the latest 500 events · 7 days maximum', 'wp-critical-css' ); ?></span>
-		</footer>
+		<?php wpcc_pagination( $page_num, count( $rows ), $url, true ); ?>
 	</section>
 	<?php
 }

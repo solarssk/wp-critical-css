@@ -40,15 +40,14 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertSame( 'good', wpcc_health_result()['status'] );
 		$this->assertArrayHasKey( 'wpcc_generator', wpcc_health_checks( array() )['async'] );
 		ob_start();
-		wpcc_setup_guide();
 		$this->assertStringContainsString( 'options-general.php?page=wpcc', wpcc_settings_link( array() )[0] );
 		wpcc_dashboard();
 		wpcc_editor_box( get_post( $id ) );
 		$html = ob_get_clean();
 		$this->assertStringContainsString( '3 / 25', $html );
 		$this->assertStringContainsString( '<bdi dir="ltr">WP Critical CSS</bdi>', $html );
-		$this->assertStringContainsString( 'wpcc-actions', $html );
-		$this->assertStringContainsString( 'wpcc-options', $html );
+		$this->assertStringContainsString( 'wpcc-toolbar', $html );
+		$this->assertStringContainsString( 'tab=settings', $html );
 		$this->assertStringContainsString( 'wpcc_manage', $html );
 		$this->assertStringNotContainsString( WPCC_SHARED_SECRET, $html );
 		$this->assertStringNotContainsString( WPCC_GENERATOR_URL, $html );
@@ -117,6 +116,17 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		wp_dequeue_style( 'wpcc-dashboard' );
 	}
 
+	public function test_post_snapshot_skips_permalink_filters() {
+		$id = self::factory()->post->create();
+		add_filter(
+			'post_link',
+			static function () {
+				throw new RuntimeException( 'Unexpected permalink lookup for an ordinary post.' );
+			}
+		);
+		$this->assertSame( '', wpcc_post_snapshot( $id )['prefix'] );
+	}
+
 	public function test_static_home_snapshot_and_clear() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id = self::factory()->post->create( array( 'post_type' => 'page' ) );
@@ -154,7 +164,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$id = self::factory()->post->create();
 		$this->assertSame( 0, wpcc_process_selection( 'settings', array(), 'theme' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 0, wpcc_process_selection( 'exclude', range( 1, 16 ), '' ) );
+		$this->assertSame( 0, wpcc_process_selection( 'exclude', range( 1, 51 ), '' ) );
 		$this->assertSame( 1, wpcc_process_selection( 'exclude', array( $id ), '' ) );
 		$this->assertSame( 1, wpcc_process_selection( 'settings', array(), 'theme, forms, theme' ) );
 		$this->assertSame( array( 'theme', 'forms' ), get_option( 'wpcc_blocking_handles' ) );
@@ -189,14 +199,145 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Clear your page cache', ob_get_clean() );
 	}
 
+	public function test_bulk_generation_spaces_out_large_selections() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		update_option( 'wpcc_disable_auto', 1 );
+		$ids   = self::factory()->post->create_many( 11, array( 'post_status' => 'publish' ) );
+		$start = time();
+		$this->assertSame( 11, wpcc_process_selection( 'generate', $ids, '' ) );
+		$this->assertLessThanOrEqual( time(), wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $ids[9] ) ) );
+		$this->assertGreaterThanOrEqual( $start + 30, wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $ids[10] ) ) );
+	}
+
+	public function test_wpml_group_lists_the_original_before_published_translations() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$source = self::factory()->post->create( array( 'post_title' => 'Source title' ) );
+		$other  = self::factory()->post->create( array( 'post_title' => 'Translated title' ) );
+		$draft  = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		add_filter(
+			'wpml_active_languages',
+			static function () {
+				return array( 'pl' => array( 'country_flag_url' => 'https://example.org/pl.svg' ) );
+			}
+		);
+		add_filter(
+			'wpml_element_language_code',
+			static function () {
+				return 'pl';
+			}
+		);
+		add_filter(
+			'wpml_element_trid',
+			static function () {
+				return 77;
+			}
+		);
+		add_filter(
+			'wpml_get_element_translations',
+			static function () use ( $source, $other, $draft ) {
+				$members = array();
+				foreach ( array( $other, $draft, $source ) as $id ) {
+					$members[] = (object) array(
+						'element_id'  => $id,
+						'original'    => $source === $id,
+						'post_status' => get_post_status( $id ),
+					);
+				}
+				return $members;
+			}
+		);
+		ob_start();
+		wpcc_dashboard();
+		$list = ob_get_clean();
+		$this->assertStringContainsString( 'wpcc_group=' . $other, $list );
+		$this->assertStringContainsString( 'pl.svg', $list );
+		$_GET['wpcc_group'] = $other;
+		$this->assertSame( array( $source, $other ), wpcc_translation_ids() );
+		ob_start();
+		wpcc_dashboard();
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'Back to posts and pages', $html );
+		$this->assertSame( 2, substr_count( $html, 'name="items[]"' ) );
+		$this->assertLessThan( strpos( $html, 'Translated title' ), strpos( $html, 'Source title' ) );
+		$_GET['wpcc_group'] = $draft;
+		$this->assertSame( array(), wpcc_translation_ids() );
+		unset( $_GET['wpcc_group'] );
+	}
+
+	public function test_all_languages_pages_groups_and_matches_a_translation() {
+		$source = self::factory()->post->create( array( 'post_title' => 'Original' ) );
+		$child  = self::factory()->post->create( array( 'post_title' => 'TranslatedKeyword' ) );
+		$single = self::factory()->post->create( array( 'post_title' => 'Standalone' ) );
+		$this->assertSame( array( 5, 10, 15, 25 ), wpcc_sizes( false, 25 ) );
+		$this->assertSame( 25, wpcc_page_size( false, 25 ) );
+		$this->assertNull( wpcc_family_query( array( 'post_type' => 'post' ) ) );
+		// Supply the same join shape as WPML without installing a commercial plugin in CI.
+		add_filter(
+			'posts_join',
+			static function ( $join ) use ( $source, $child, $single ) {
+				global $wpdb;
+				return $join . " INNER JOIN (
+					SELECT $source AS element_id, 7 AS trid, NULL AS source_language_code, 'pl' AS language_code
+					UNION ALL SELECT $child, 7, 'pl', 'en'
+					UNION ALL SELECT $single, 8, NULL, 'en'
+				) wpml_translations ON wpml_translations.element_id = {$wpdb->posts}.ID ";
+			}
+		);
+		add_filter(
+			'wpml_element_trid',
+			static function () {
+				return 7;
+			}
+		);
+		$list = wpcc_overview_query( array(), 1, 1, 0, 'TranslatedKeyword', true );
+		$this->assertSame( 1, $list->found_posts );
+		$this->assertSame( array( $source, $child ), wp_list_pluck( $list->posts, 'ID' ) );
+		$this->assertSame( array( $child => true ), wpcc_child_rows( $list ) );
+		$this->assertSame( 'Article groups', wpcc_list_title( array(), $list ) );
+		$first  = wpcc_overview_query( array(), 1, 1, 0, '', true );
+		$second = wpcc_overview_query( array(), 1, 2, 0, '', true );
+		$this->assertSame( 2, $first->found_posts );
+		$this->assertSame( 3, count( $first->posts ) + count( $second->posts ) );
+		$this->assertSame( array(), wpcc_overview_query( array(), 1, 1, 0, 'NoSuchKeyword', true )->posts );
+		$this->assertFalse( has_filter( 'posts_clauses', 'wpcc_family_clauses' ) );
+	}
+
 	public function test_pagination_keeps_search_on_the_settings_screen() {
 		ob_start();
-		wpcc_pagination( 2, 3, add_query_arg( 's', 'news', wpcc_admin_url() ) );
+		wpcc_pagination( 2, 57, add_query_arg( 's', 'news', wpcc_admin_url() ) );
 		$html = ob_get_clean();
+		$this->assertStringContainsString( '26–50 of 57', $html );
+		$this->assertStringContainsString( 'Page 2 of 3', $html );
 		$this->assertStringContainsString( 'paged=1', $html );
 		$this->assertStringContainsString( 'paged=3', $html );
 		$this->assertStringContainsString( 's=news', $html );
 		$this->assertStringContainsString( 'options-general.php?page=wpcc', $html );
+	}
+
+	public function test_rows_are_bounded_by_the_bulk_limit_and_log_filter() {
+		$_GET['rows'] = '50';
+		$this->assertSame( 50, wpcc_page_size() );
+		$this->assertSame( 50, wpcc_page_size( true ) );
+		ob_start();
+		wpcc_pagination( 2, 52, add_query_arg( 'event', 'failed', wpcc_admin_url() ), true );
+		$html = ob_get_clean();
+		$this->assertStringContainsString( '51–52 of 52', $html );
+		$this->assertStringContainsString( 'event=failed', $html );
+		$this->assertStringContainsString( 'rows=50', $html );
+		$_GET['rows'] = '5000';
+		$this->assertSame( 25, wpcc_page_size() );
+		ob_start();
+		wpcc_pagination( 80, 5000, wpcc_admin_url() );
+		$jump = ob_get_clean();
+		$this->assertStringContainsString( 'max="200"', $jump );
+		$this->assertStringContainsString( 'value="80"', $jump );
+		$_GET['rows'] = '10';
+		$this->assertSame( 10, wpcc_page_size() );
+		$this->assertSame( 15, wpcc_page_size( true ) );
+		unset( $_GET['rows'] );
+		ob_start();
+		wpcc_pagination( 1, 0, wpcc_admin_url() );
+		$this->assertStringContainsString( '0 of 0', ob_get_clean() );
 	}
 
 	public function test_connection_failure_never_marks_a_request_as_accepted() {
@@ -299,5 +440,143 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		add_option( $key, '{}' );
 		wpcc_trim_activity();
 		$this->assertFalse( get_option( $key ) );
+	}
+
+	public function test_late_probe_cannot_certify_another_connection() {
+		$pair  = wpcc_connection();
+		$probe = array( 'ok' => true );
+		set_transient( 'wpcc_probe', $probe, 60 );
+		$this->assertFalse( wpcc_cached_probe() );
+		$probe['identity'] = wpcc_probe_identity( array( $pair[0], 'another-example-secret' ) );
+		set_transient( 'wpcc_probe', $probe, 60 );
+		$this->assertFalse( wpcc_cached_probe() );
+		$probe['identity'] = wpcc_probe_identity( array( 'https://other.example/generate', $pair[1] ) );
+		set_transient( 'wpcc_probe', $probe, 60 );
+		$this->assertFalse( wpcc_cached_probe() );
+		$probe['identity'] = wpcc_probe_identity( $pair );
+		set_transient( 'wpcc_probe', $probe, 60 );
+		$this->assertSame( $probe, wpcc_cached_probe() );
+	}
+
+	public function test_unreadable_override_retries_a_due_job_without_sending() {
+		$id = self::factory()->post->create();
+		wpcc_queue_post( $id );
+		$token = wpcc_job( $id )[1];
+		update_option( 'wpcc_connection', 'unreadable' );
+		add_filter(
+			'pre_http_request',
+			static function () {
+				throw new RuntimeException( 'No dispatch without credentials.' );
+			}
+		);
+		wpcc_send_webhook( $id, 0, $token );
+		$this->assertSame( 'retry', wpcc_job( $id )[0] );
+		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 1, $token ) ) );
+		wpcc_send_webhook( $id, 1, $token );
+		wpcc_send_webhook( $id, 2, $token );
+		$this->assertSame( 'failed', wpcc_job( $id )[0] );
+	}
+
+	public function test_explicit_connection_override_and_configuration_fallback() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		add_filter(
+			'pre_http_request',
+			static function () {
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => '{"status":"ok","queueLength":0,"capacity":5}',
+				);
+			}
+		);
+		ob_start();
+		wpcc_connection_form();
+		$form = ob_get_clean();
+		$this->assertStringContainsString( 'Using wp-config.php', $form );
+		$this->assertStringContainsString( 'wpcc_connection_check', $form );
+		$this->assertStringContainsString( 'Last delivery to this site', $form );
+		$this->assertStringNotContainsString( WPCC_SHARED_SECRET, $form );
+		$url = 'https://test.example/generate';
+		$this->assertSame( 'saved', wpcc_store_connection( $url, 'example-dashboard-credential' ) );
+		$this->assertSame( $url, wpcc_connection()[0] );
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_header( 'X-WPCC-Secret', WPCC_SHARED_SECRET );
+		$this->assertSame( 403, wpcc_receiver_auth_error( $request )->get_status() );
+		delete_option( 'wpcc_connection' );
+		$this->assertSame( WPCC_GENERATOR_URL, wpcc_connection()[0] );
+		$this->assertNull( wpcc_receiver_auth_error( $request ) );
+	}
+
+	public function test_operator_tabs_do_not_disclose_the_connection() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$views = array(
+			'settings'    => 'wpcc-options',
+			'diagnostics' => 'Scheduled jobs',
+			'help'        => 'issues/new?template=bug.yml',
+		);
+		foreach ( $views as $tab => $expected ) {
+			$_GET['tab'] = $tab;
+			ob_start();
+			wpcc_dashboard();
+			$html = ob_get_clean();
+			unset( $_GET['tab'] );
+			$this->assertStringContainsString( $expected, $html );
+			$this->assertStringNotContainsString( WPCC_SHARED_SECRET, $html );
+			$this->assertStringNotContainsString( WPCC_GENERATOR_URL, $html );
+		}
+		$this->assertStringContainsString( 'security/policy', $html );
+		$this->assertStringContainsString( 'PHP Sodium', $html );
+		$this->assertSame( 3, wpcc_choice( 'timeout', 100 ) );
+		$this->assertSame( 'all', wpcc_choice( 'scope', 'attachment' ) );
+		$this->assertSame( 0, wpcc_choice( 'delay', 9999 ) );
+	}
+
+	public function test_scheduled_scope_and_delay_leave_manual_jobs_immediate() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$flags = array(
+			'scope'   => 'page',
+			'delay'   => 120,
+			'timeout' => 5,
+		);
+		$this->assertSame( 1, wpcc_process_selection( 'settings', array(), '', $flags ) );
+		$this->assertSame( 5, wpcc_choice( 'timeout' ) );
+		$start = time();
+		$post  = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$page  = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+			)
+		);
+		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post ) ) );
+		$this->assertGreaterThanOrEqual( $start + 120, wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $page ) ) );
+		$this->assertTrue( wpcc_apply_action( $post, 'generate' ) );
+		$this->assertLessThanOrEqual( time(), wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post ) ) );
+		$this->assertGreaterThanOrEqual( 2, wpcc_cron_status()[0] );
+	}
+
+	public function test_diagnostics_distinguish_capacity_from_transport_failure() {
+		$this->assertStringContainsString( 'expire', wpcc_probe_advice( false ) );
+		$probe = array(
+			'ok'       => true,
+			'length'   => 5,
+			'capacity' => 5,
+			'code'     => 200,
+			'time'     => time(),
+		);
+		$this->assertStringContainsString( 'Queue full', wpcc_probe_advice( $probe ) );
+		$probe['length'] = 1;
+		$this->assertStringContainsString( 'verify delivery', wpcc_probe_advice( $probe ) );
+		$probe['ok']   = false;
+		$probe['code'] = 403;
+		$this->assertStringContainsString( 'Access denied', wpcc_probe_advice( $probe ) );
+		$probe['identity'] = wpcc_probe_identity( wpcc_connection() );
+		set_transient( 'wpcc_probe', $probe, 60 );
+		wp_schedule_single_event( time() - 600, 'wpcc_dispatch_webhook', array( 321, 0, 'test' ) );
+		ob_start();
+		wpcc_diagnostics();
+		$html = ob_get_clean();
+		$this->assertSame( 4, substr_count( $html, 'class="dashicons dashicons-' ) );
+		$this->assertStringContainsString( 'Jobs are overdue', $html );
+		$this->assertStringContainsString( 'Access denied', $html );
 	}
 }

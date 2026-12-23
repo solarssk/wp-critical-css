@@ -4,7 +4,7 @@
  *
  * Notifies the generator via WP-Cron, not directly from save_post, so publishing is never slowed down by CSS generation.
  *
- * WPCC_SHARED_SECRET must be defined in wp-config.php (same convention as AUTH_KEY/DB credentials - a real secret has no business living in a tracked plugin file). If it's missing, this plugin fails closed: no webhook is sent, rather than silently falling back to a baked-in value.
+ * Use the dashboard connection or the wp-config.php fallback. Missing credentials disable dispatch.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -62,7 +62,7 @@ if ( ! function_exists( 'wpcc_schedule_notify' ) ) {
 	 */
 	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- $update is a required part of the save_post action's own signature; same reasoning as the NOSONAR S1172 note below.
 	function wpcc_schedule_notify( $post_id, $post, $update ) { // NOSONAR php:S100,S1142,S1172 - WordPress Coding Standards mandate snake_case; each return is a distinct short-circuit (no secret configured / autosave-or-revision / not published / wrong post type), not a single-exit candidate; $update is a required part of the save_post action's own signature, see the docblock above
-		if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET ) {
+		if ( ! wpcc_configured() ) {
 			return;
 		}
 
@@ -74,12 +74,13 @@ if ( ! function_exists( 'wpcc_schedule_notify' ) ) {
 			return;
 		}
 
-		if ( ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+		$scope = wpcc_choice( 'scope' );
+		if ( ! in_array( $post->post_type, array( 'post', 'page' ), true ) || ( 'all' !== $scope && $scope !== $post->post_type ) ) {
 			return;
 		}
 
 		if ( ! wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post_id ) ) ) {
-			wpcc_queue_post( $post_id );
+			wpcc_queue_post( $post_id, wpcc_choice( 'delay' ) );
 		}
 	}
 }
@@ -152,19 +153,19 @@ function wpcc_transition( $id, $token, $from, $to ) {
 	return (bool) $changed;
 }
 
-function wpcc_queue_post( $post_id ) {
+function wpcc_queue_post( $post_id, $delay = 0 ) {
 	$token = $post_id . '.' . wp_generate_uuid4();
 	wpcc_cancel_events( $post_id, wpcc_job( $post_id )[1] );
 	update_post_meta( $post_id, '_wpcc_state', 'scheduled:' . $token );
 	update_post_meta( $post_id, '_wpcc_requested', time() );
 	delete_post_meta( $post_id, '_wpcc_http_code' );
-	return wpcc_schedule_attempt( $post_id, 0, $token );
+	return wpcc_schedule_attempt( $post_id, 0, $token, $delay );
 }
 
-function wpcc_schedule_attempt( $id, $attempt, $token ) {
+function wpcc_schedule_attempt( $id, $attempt, $token, $delay = 0 ) {
 	$args  = array( $id, $attempt, $token );
 	$phase = $attempt ? 'retry' : 'scheduled';
-	if ( ! wp_schedule_single_event( time() + 30 * $attempt, 'wpcc_dispatch_webhook', $args ) ) {
+	if ( ! wp_schedule_single_event( time() + $delay + 30 * $attempt, 'wpcc_dispatch_webhook', $args ) ) {
 		if ( wpcc_transition( $id, $token, $phase, 'failed' ) ) {
 			wpcc_event( $id, 'failed', 'CRON' );
 		}
@@ -176,28 +177,32 @@ function wpcc_schedule_attempt( $id, $attempt, $token ) {
 	return true;
 }
 
-// The destination is trusted configuration, never a URL supplied by an editor.
-function wpcc_generator_request( $payload = null ) {
-	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET ) {
+// Only the protected connection form may test a candidate pair before saving it.
+function wpcc_generator_request( $payload = null, $connection = null ) {
+	list( $url, $secret ) = $connection ?? wpcc_connection();
+	if ( ! $secret ) {
 		return new WP_Error( 'wpcc_unconfigured' );
 	}
-	$url = WPCC_GENERATOR_URL;
+	$url = wpcc_generator_target( $url );
 	if ( null === $payload ) {
 		$url = preg_replace( '~/generate/?$~', '/status', $url, 1, $count );
 		if ( ! $count ) {
-			return new WP_Error( 'wpcc_endpoint' );
+			$url = '';
 		}
+	}
+	if ( ! $url ) {
+		return new WP_Error( 'wpcc_endpoint' );
 	}
 	return wp_remote_post(
 		$url,
 		array(
-			'timeout'             => 3,
+			'timeout'             => wpcc_choice( 'timeout' ),
 			'blocking'            => true,
 			'redirection'         => 0,
 			'limit_response_size' => 4096,
 			'headers'             => array(
 				'Content-Type'  => 'application/json',
-				'X-WPCC-Secret' => WPCC_SHARED_SECRET,
+				'X-WPCC-Secret' => $secret,
 			),
 			'body'                => wp_json_encode( $payload ?? array() ),
 		)
@@ -213,7 +218,7 @@ function wpcc_matches_dispatch( $phase, $token, $attempt, $expected ) {
 }
 
 function wpcc_send_webhook( $post_id, $attempt = 0, $expected = '' ) {
-	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET || ! wpcc_receiver_post_is_eligible( $post_id ) || get_post_meta( $post_id, '_wpcc_excluded', true ) ) {
+	if ( ! wpcc_receiver_post_is_eligible( $post_id ) || get_post_meta( $post_id, '_wpcc_excluded', true ) ) {
 		return;
 	}
 	list( $phase, $token ) = wpcc_job( $post_id );

@@ -3,6 +3,35 @@
 All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.0] - 2026-12-23
+
+### Added
+
+- Set or change the generator URL and secret under **Connection** without editing PHP. WordPress tests the pair before saving it encrypted. Existing file settings continue to work until overridden.
+- Open **Settings → Critical CSS** for setup, a connection check, queue usage, the last delivery time and per-page mobile and desktop CSS sizes. Search published posts and pages, regenerate a selection, clear CSS or exclude pages. The editor and Site Health also show status.
+- Use **Activity log** to filter by page or event, inspect render failures and retry a page. The log shows render times and a success rate for the past 24 hours, limited to the latest 500 events. History expires after seven days.
+- Choose which content to generate on save, delay requests for cache refresh and adjust the response timeout. Inspect overdue jobs, receiver limits and integrations in **Diagnostics**. Open **Help** to review a shareable environment summary or report a bug on GitHub.
+- Pause automatic generation, keep all stylesheets blocking or exempt specific handles. Elementor saves now schedule generation. WP Rocket can clear individual cached pages after delivery and refresh the site cache when global stylesheet rules change.
+
+### Security
+
+- Requests carrying the shared secret no longer follow redirects. The new queue status endpoint requires authentication. Dashboard actions require administrator permissions and a valid nonce.
+
+### Fixed
+
+- WordPress now checks whether the generator accepted a job, retries transient admission failures and tracks each request through rendering and delivery. Late callbacks cannot claim a newer request. Pending WP-Cron jobs from 0.2.x retain their scheduled times on upgrade.
+- Keep full stylesheets blocking when only one viewport has usable critical CSS.
+
+### Changed
+
+- The container uses Puppeteer 26.2.0 and Chrome for Testing Stable 159.0.8154.112. The Chrome version is lower than the 160.0.8195.19 build shipped in 0.2.17.
+
+### Deploy
+
+1. Update the generator to `ghcr.io/solarssk/wp-critical-css:0.3.0` or `docker.io/solarssk/wp-critical-css:0.3.0`, then install `wp-critical-css-0.3.0.zip` from this release. Keep the existing shared secret. Configure both endpoints with their final URLs.
+2. Open **Settings → Critical CSS**, check the connection and regenerate one published page. Confirm **Ready** and both CSS sizes. A queued job alone does not confirm delivery.
+3. Clear any separately cached HTML. If WordPress receives no confirmation, inspect the generator logs. Progress notifications also count toward the receiver rate limit.
+
 ## [0.2.17] - 2026-12-10
 
 ### Added

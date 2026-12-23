@@ -103,7 +103,7 @@ The receiver checks the plan against the sanitized CSS and stores it as optional
 
 | Data | Lives in | Notes |
 |---|---|---|
-| Shared secret | `.env` (generator) and `wp-config.php` constant `WPCC_SHARED_SECRET` (WordPress) | Never committed; both sides fail closed if missing |
+| Shared secret | `.env` (generator) and encrypted site option `wpcc_connection` or `wp-config.php` constant `WPCC_SHARED_SECRET` (WordPress) | Never committed; both sides fail closed if missing |
 | Rendered critical CSS | WordPress `postmeta`: `_wpcc_critical_css_mobile`, `_wpcc_critical_css_desktop`, `_wpcc_critical_css_generated_at` | Sanitized on write (receiver) and again independently on read (inject) |
 | Optional shared CSS plan | Post meta: `_wpcc_critical_css_shared_plan`; home option: the existing language-specific prefix + `shared_plan` | Validated against both source hashes on write and read; old clients still work |
 | In-flight queue | In-memory array inside the generator process | Not persisted - a container restart mid-sweep just means the sweep (or the next `save_post`) re-enqueues the URL |

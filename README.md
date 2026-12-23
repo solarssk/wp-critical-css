@@ -59,7 +59,9 @@ Open **Settings → Critical CSS** to check the generator, review delivery statu
 
 ![Critical CSS dashboard with sample post statuses in WordPress 7.2](docs/images/panel1320.webp)
 
-[Activity log](docs/images/activity1320.webp) · [Error details](docs/images/details1320.webp) · [Mobile details](docs/images/details390.webp) · [Mobile activity log](docs/images/activity390.webp) · [Wide dashboard](docs/images/panel1920.webp) · [First setup](docs/images/setup1320.webp) · [Wide setup](docs/images/setup1920.webp) · [Mobile setup](docs/images/setup390.webp) · [Mobile dashboard](docs/images/panel390.webp) · [RTL dashboard](docs/images/panel-rtl1320.webp) · [Mobile RTL](docs/images/panel-rtl390.webp)
+[Settings](docs/images/settings1320.webp) · [Diagnostics](docs/images/diagnostics1320.webp) · [Help](docs/images/help1320.webp) · [Edit connection](docs/images/edit1320.webp)
+
+[Connection](docs/images/connection1320.webp) · [Wide connection](docs/images/connection1920.webp) · [Mobile connection](docs/images/connection390.webp) · [Activity log](docs/images/activity1320.webp) · [Error details](docs/images/details1320.webp) · [Mobile details](docs/images/details390.webp) · [Mobile activity log](docs/images/activity390.webp) · [Wide dashboard](docs/images/panel1920.webp) · [First setup](docs/images/setup1320.webp) · [Wide setup](docs/images/setup1920.webp) · [Mobile setup](docs/images/setup390.webp) · [Mobile dashboard](docs/images/panel390.webp) · [RTL dashboard](docs/images/panel-rtl1320.webp) · [Mobile RTL](docs/images/panel-rtl390.webp)
 
 
 No account, no per-page limits, no third-party service touching your site's HTML.
@@ -90,7 +92,7 @@ Two independent triggers feed the same queue - editing a post regenerates just t
 | 🏠 | **Homepage handled separately** | The homepage isn't a single post, so its critical CSS is stored as site options instead of postmeta. |
 | 🔒 | **SSRF-hardened by default** | Every fetch this service makes - the page, its stylesheets, the sitemap, sub-sitemaps, redirects, and everything Chrome loads - is blocked from reaching private/reserved addresses. |
 | 🧱 | **Bounded page loading** | The page and its stylesheets are fetched once per job by the service's own code, with caps on size, redirects, stylesheet count and time, and a stylesheet of your own site that cannot be loaded fails the job instead of shipping incomplete CSS. |
-| 🔑 | **One shared secret** | `WPCC_SHARED_SECRET` gates both the service's HTTP endpoints and the plugin's REST receiver, compared in constant time. |
+| 🔑 | **One shared secret** | The shared secret gates both the service's HTTP endpoints and the plugin's REST receiver, compared in constant time. |
 | 🚦 | **Bounded queue, no silent drops** | The in-memory queue is capped (`MAX_QUEUE_LENGTH`); once full, `POST /generate` returns `503` with `Retry-After` instead of pretending the request was accepted. |
 | 🐳 | **Container-first** | Ships as a Trivy-scanned, SBOM'd image to GHCR and Docker Hub. No PHP dependencies on the WordPress side at all. |
 
@@ -121,9 +123,10 @@ Two independent triggers feed the same queue - editing a post regenerates just t
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full walkthrough. In short:
 
-1. Configure `.env` (copy from `.env.example`) and set the matching `WPCC_SHARED_SECRET` in `wp-config.php`.
+1. Configure `.env` (copy from `.env.example`) and set `SHARED_SECRET`.
 2. Run the container - published image (GHCR or Docker Hub), build-from-repo, or local build. See `docker-compose.example.yml`.
 3. Install the **WP Critical CSS** plugin: download `wp-critical-css-X.Y.Z.zip` from a [release](https://github.com/solarssk/wp-critical-css/releases), then in wp-admin go to `Plugins` → `Add New Plugin` → `Upload Plugin` and activate. No server file access needed.
+4. Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection** and enter both again.
 
 ## Repo layout
 

@@ -4,7 +4,7 @@ Tags: performance, critical-css, page-speed, core-web-vitals, self-hosted
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.2.17
+Stable tag: 0.3.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -18,17 +18,17 @@ This is **not distributed through the WordPress.org plugin directory** - it's in
 
 = Requirements =
 
-* A `WPCC_SHARED_SECRET` constant defined in `wp-config.php` (same convention as `AUTH_KEY`/DB credentials) - the plugin fails closed (does nothing) without it, and shows an admin notice explaining why.
+* The matching generator secret, stored through the dashboard (requires PHP Sodium) or configured with `WPCC_SHARED_SECRET` in `wp-config.php`.
 * The companion `critical-css-service` container reachable from WordPress - see [docs/DEPLOYMENT.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/DEPLOYMENT.md).
 
 == Installation ==
 
-1. Download `wp-critical-css-vX.Y.Z.zip` from a [GitHub Release](https://github.com/solarssk/wp-critical-css/releases).
+1. Download `wp-critical-css-X.Y.Z.zip` from a [GitHub Release](https://github.com/solarssk/wp-critical-css/releases).
 2. In wp-admin, go to `Plugins > Add New Plugin > Upload Plugin` and select the zip.
 3. Activate the plugin.
-4. Define `WPCC_SHARED_SECRET` in `wp-config.php` and deploy the companion service - see [docs/DEPLOYMENT.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/DEPLOYMENT.md).
+4. Deploy the companion service. Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection** and enter both again.
 
-5. Open Settings > Critical CSS, check the connection, then select a published page and choose Regenerate. A queued status confirms admission. Ready indicates that both styles are available.
+5. Open Settings > Critical CSS, check the connection, then select a published page and choose Regenerate. Use Settings to tune automatic requests, Diagnostics to inspect scheduling and delivery, and Help to review an environment summary before reporting a bug. A queued status confirms admission. Ready indicates that both styles are available.
 
 == Frequently Asked Questions ==
 
@@ -38,8 +38,13 @@ It's a small, self-hosted companion to a specific Node/Puppeteer service (also i
 
 = What does the shared secret protect? =
 
-The REST route this plugin registers (`wpcc/v1/critical-css`) is how the companion service delivers generated CSS back to WordPress. `WPCC_SHARED_SECRET` is the sole authentication gate on that route (checked with a timing-safe comparison); see [docs/SECURITY-CONTROLS.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/SECURITY-CONTROLS.md) for the full threat model.
+The REST route this plugin registers (`wpcc/v1/critical-css`) is how the companion service delivers generated CSS back to WordPress. The configured shared secret is the sole authentication gate on that route (checked with a timing-safe comparison); see [docs/SECURITY-CONTROLS.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/SECURITY-CONTROLS.md) for the full threat model.
 
 == Changelog ==
+
+= 0.3.0 =
+* Adds setup, page status, bulk actions and an activity log under Settings > Critical CSS.
+* Tracks each render request, migrates pending WP-Cron jobs and retries temporary queue failures.
+* Requires final endpoint URLs without redirects. Update the generator to 0.3.0 before the plugin.
 
 See [CHANGELOG.md](https://github.com/solarssk/wp-critical-css/blob/main/CHANGELOG.md) in the main repository.
