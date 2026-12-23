@@ -560,11 +560,11 @@ function wpcc_translation_ids() {
 	return isset( $ids[ $id ] ) ? array_keys( $ids ) : array();
 }
 
-function wpcc_list_title( $group, $list ) {
+function wpcc_list_title( $group, $data ) {
 	if ( $group ) {
 		return __( 'Translations', 'wp-critical-css' );
 	}
-	return $list->get( 'wpcc_families' ) ? __( 'Article groups', 'wp-critical-css' ) : __( 'Posts and pages', 'wp-critical-css' );
+	return $data->get( 'wpcc_families' ) ? __( 'Article groups', 'wp-critical-css' ) : __( 'Posts and pages', 'wp-critical-css' );
 }
 
 // Use WPML's existing join only for these two queries. Page the matching translation
@@ -608,11 +608,8 @@ function wpcc_family_query( $args ) {
 		$args['s']               = '';
 		$args['no_found_rows']   = true;
 		$list                    = new WP_Query( $args );
-		if ( ! $list->get( 'wpcc_families' ) ) {
-			return null;
-		}
-		$list->found_posts = $index->found_posts;
-		return $list;
+		$list->found_posts       = $index->found_posts;
+		return $list->get( 'wpcc_families' ) ? $list : null;
 	} finally {
 		remove_filter( 'posts_clauses', 'wpcc_family_clauses', 100 );
 	}
@@ -653,10 +650,10 @@ function wpcc_overview_query( $group, $size, $page_num, $selected, $search, $all
 	return new WP_Query( $args );
 }
 
-function wpcc_child_rows( $list ) {
+function wpcc_child_rows( $data ) {
 	$children = array();
 	$previous = null;
-	foreach ( $list->posts as $item ) {
+	foreach ( $data->posts as $item ) {
 		$trid = apply_filters( 'wpml_element_trid', null, $item->ID, 'post_' . $item->post_type );
 		if ( $trid && $trid === $previous ) {
 			$children[ $item->ID ] = true;
@@ -694,24 +691,30 @@ function wpcc_language_cell( $item, $languages, $back ) {
 	<?php
 }
 
-function wpcc_dashboard_rows( $list, $selected, $languages, $back ) {
+function wpcc_row_status( $post_id, $row, $labels ) {
+	?>
+	<td><span class="wpcc-state wpcc-<?php echo esc_attr( $row['state'] ); ?>"><?php echo esc_html( $labels[ $row['state'] ] ); ?></span>
+		<?php if ( in_array( $row['state'], array( 'failed', 'retry' ), true ) ) : ?>
+			<?php $code = (int) get_post_meta( $post_id, '_wpcc_http_code', true ); ?>
+			<?php if ( $code ) : ?>
+				<small class="wpcc-full"><bdi>HTTP <?php echo esc_html( $code ); ?></bdi></small>
+			<?php endif; ?>
+			<a href="<?php echo esc_url( add_query_arg( 's', '%23' . $post_id, add_query_arg( 'tab', 'activity', wpcc_admin_url() ) ) ); ?>"><?php esc_html_e( 'Details', 'wp-critical-css' ); ?></a>
+		<?php endif; ?>
+	</td>
+	<?php
+}
+
+function wpcc_dashboard_rows( $data, $selected, $languages, $back ) {
 	$labels   = wpcc_state_labels();
-	$children = $list->get( 'wpcc_families' ) || ! $back ? wpcc_child_rows( $list ) : array();
-	foreach ( $list->posts as $item ) {
+	$children = $data->get( 'wpcc_families' ) || ! $back ? wpcc_child_rows( $data ) : array();
+	foreach ( $data->posts as $item ) {
 		$row = wpcc_post_snapshot( $item->ID );
 		?>
 		<tr class="<?php echo isset( $children[ $item->ID ] ) ? 'wpcc-child' : ''; ?>">
 			<td><label><input type="checkbox" name="items[]" form="wpcc-batch" value="<?php echo esc_attr( $item->ID ); ?>" <?php checked( $selected, $item->ID ); ?>>
 			<bdi><?php echo esc_html( '' === $item->post_title ? '#' . $item->ID : get_the_title( $item ) ); ?></bdi></label></td>
-			<td><span class="wpcc-state wpcc-<?php echo esc_attr( $row['state'] ); ?>"><?php echo esc_html( $labels[ $row['state'] ] ); ?></span>
-				<?php if ( in_array( $row['state'], array( 'failed', 'retry' ), true ) ) : ?>
-					<?php $code = (int) get_post_meta( $item->ID, '_wpcc_http_code', true ); ?>
-					<?php if ( $code ) : ?>
-						<small class="wpcc-full"><bdi>HTTP <?php echo esc_html( $code ); ?></bdi></small>
-					<?php endif; ?>
-					<a href="<?php echo esc_url( add_query_arg( 's', '%23' . $item->ID, add_query_arg( 'tab', 'activity', wpcc_admin_url() ) ) ); ?>"><?php esc_html_e( 'Details', 'wp-critical-css' ); ?></a>
-				<?php endif; ?>
-			</td>
+			<?php wpcc_row_status( $item->ID, $row, $labels ); ?>
 			<?php
 			if ( $languages ) {
 				wpcc_language_cell( $item, $languages, $back );
