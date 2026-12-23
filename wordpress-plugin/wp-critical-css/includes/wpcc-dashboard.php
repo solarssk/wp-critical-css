@@ -238,16 +238,17 @@ add_action( 'add_meta_boxes', 'wpcc_register_editor_box' );
 function wpcc_setup_guide() {
 	?>
 	<section class="wpcc-setup">
-		<div class="wpcc-mark" aria-hidden="true"><span class="dashicons dashicons-editor-code"></span></div>
 		<h2><?php esc_html_e( 'Connect your generator', 'wp-critical-css' ); ?></h2>
-		<p><?php esc_html_e( 'Your site keeps its regular styles while you set up Critical CSS.', 'wp-critical-css' ); ?></p>
+		<p><bdi><?php esc_html_e( 'WordPress needs a shared secret to send pages to the generator.', 'wp-critical-css' ); ?></bdi></p>
 		<ol>
-			<li><strong><?php esc_html_e( 'Start the service', 'wp-critical-css' ); ?></strong><p><?php esc_html_e( 'Run the generator container on a network that WordPress can reach.', 'wp-critical-css' ); ?></p></li>
-			<li><strong><?php esc_html_e( 'Configure WordPress', 'wp-critical-css' ); ?></strong><p><?php esc_html_e( 'Set WPCC_SHARED_SECRET in wp-config.php to match the service secret.', 'wp-critical-css' ); ?></p></li>
-			<li><strong><?php esc_html_e( 'Test a page', 'wp-critical-css' ); ?></strong><p><?php esc_html_e( 'Reload this screen, check the connection and regenerate one published page.', 'wp-critical-css' ); ?></p></li>
+			<li><strong><?php esc_html_e( 'Start the service', 'wp-critical-css' ); ?></strong><p><bdi><?php esc_html_e( 'Start the Docker container on a network WordPress can reach.', 'wp-critical-css' ); ?></bdi></p></li>
+			<li><strong><?php esc_html_e( 'Configure WordPress', 'wp-critical-css' ); ?></strong><p><bdi><?php esc_html_e( 'In wp-config.php, set WPCC_SHARED_SECRET to the same value as SHARED_SECRET in the generator.', 'wp-critical-css' ); ?></bdi></p></li>
+			<li><strong><?php esc_html_e( 'Test a page', 'wp-critical-css' ); ?></strong><p><bdi><?php esc_html_e( 'Reload this screen, check the connection, then regenerate CSS for one page.', 'wp-critical-css' ); ?></bdi></p></li>
 		</ol>
-		<a class="button button-primary" href="https://github.com/solarssk/wp-critical-css/wiki/Getting-Started"><?php esc_html_e( 'Open setup guide', 'wp-critical-css' ); ?></a>
-		<a class="button" href="<?php echo esc_url( wpcc_admin_url() ); ?>"><?php esc_html_e( 'Reload', 'wp-critical-css' ); ?></a>
+		<footer class="wpcc-actions">
+			<a class="button" href="<?php echo esc_url( wpcc_admin_url() ); ?>"><?php esc_html_e( 'Reload settings', 'wp-critical-css' ); ?></a>
+			<a class="button button-primary" href="https://github.com/solarssk/wp-critical-css/wiki/Getting-Started"><?php esc_html_e( 'Open setup guide', 'wp-critical-css' ); ?></a>
+		</footer>
 	</section>
 	<?php
 }
@@ -257,7 +258,7 @@ function wpcc_dashboard() {
 		return;
 	}
 	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET ) {
-		echo '<div class="wrap wpcc"><h1>Critical CSS</h1><hr class="wp-header-end">';
+		echo '<div class="wrap wpcc"><header><h1><bdi dir="ltr">WP Critical CSS</bdi></h1></header><hr class="wp-header-end">';
 		wpcc_setup_guide();
 		echo '</div>';
 		return;
@@ -278,10 +279,10 @@ function wpcc_dashboard() {
 	$page_url = add_query_arg( 's', rawurlencode( $search ), wpcc_admin_url() );
 	$probe    = get_transient( 'wpcc_probe' );
 	$endpoint = admin_url( 'admin-post.php' );
-	$cards    = wpcc_status_cards( $probe );
+	$summary  = wpcc_status_summary( $probe );
 	?>
 	<div class="wrap wpcc">
-		<header><h1>Critical CSS</h1>
+		<header><h1><bdi dir="ltr">WP Critical CSS</bdi></h1>
 			<form method="post" action="<?php echo esc_url( $endpoint ); ?>">
 				<?php wpcc_form_fields(); ?>
 				<button class="button" name="operation" value="probe"><?php esc_html_e( 'Check connection', 'wp-critical-css' ); ?></button>
@@ -293,19 +294,19 @@ function wpcc_dashboard() {
 		<?php elseif ( null !== $done ) : ?>
 			<output><?php echo esc_html__( 'Actions completed', 'wp-critical-css' ) . ' · ' . esc_html( $done ); ?></output>
 		<?php endif; ?>
-		<section class="wpcc-cards">
-			<?php foreach ( $cards as $label => $value ) : ?>
-				<div><small><?php echo esc_html( $label ); ?></small><strong><?php echo esc_html( $value ); ?></strong></div>
+		<section class="wpcc-status">
+			<?php foreach ( $summary as $label => $value ) : ?>
+				<div><small><?php echo esc_html( $label ); ?></small><strong><bdi><?php echo esc_html( $value ); ?></bdi></strong></div>
 			<?php endforeach; ?>
+			<?php if ( $probe ) : ?>
+				<small class="wpcc-checked"><?php echo esc_html__( 'Queue checked', 'wp-critical-css' ) . ' · ' . esc_html( wp_date( 'H:i:s', $probe['time'] ) ); ?></small>
+			<?php endif; ?>
 		</section>
-		<?php if ( $probe ) : ?>
-			<p><?php echo esc_html__( 'Queue checked', 'wp-critical-css' ) . ' · ' . esc_html( wp_date( 'H:i:s', $probe['time'] ) ); ?></p>
-		<?php endif; ?>
 		<section class="wpcc-panel">
 			<header><h2><?php esc_html_e( 'Posts and pages', 'wp-critical-css' ); ?> · <?php echo esc_html( number_format_i18n( $list->found_posts ) ); ?></h2>
 				<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
 					<input type="hidden" name="page" value="wpcc">
-					<input type="search" name="s" aria-label="<?php esc_attr_e( 'Search posts', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Search posts and pages', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
+					<input type="search" dir="auto" name="s" aria-label="<?php esc_attr_e( 'Search posts', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Search posts and pages', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
 					<button class="button"><?php esc_html_e( 'Search', 'wp-critical-css' ); ?></button>
 				</form>
 			</header>
@@ -328,7 +329,8 @@ function wpcc_dashboard() {
 					</tbody>
 				</table>
 				</div>
-				<header>
+				<footer class="wpcc-actions">
+					<?php wpcc_pagination( $page_num, $list->max_num_pages, $page_url ); ?>
 					<div>
 						<select name="operation" aria-label="<?php esc_attr_e( 'Action for selected posts', 'wp-critical-css' ); ?>">
 							<option value="generate"><?php esc_html_e( 'Regenerate', 'wp-critical-css' ); ?></option>
@@ -338,8 +340,7 @@ function wpcc_dashboard() {
 						</select>
 						<button class="button button-primary"><?php esc_html_e( 'Apply to selection', 'wp-critical-css' ); ?></button>
 					</div>
-					<?php wpcc_pagination( $page_num, $list->max_num_pages, $page_url ); ?>
-				</header>
+				</footer>
 			</form>
 		</section>
 		<details class="wpcc-panel">
@@ -357,9 +358,9 @@ function wpcc_dashboard() {
 					<p><label><input type="checkbox" name="<?php echo esc_attr( $key ); ?>" <?php checked( get_option( 'wpcc_' . $key ), 1 ); ?>><?php echo esc_html( $label ); ?></label></p>
 				<?php endforeach; ?>
 				<p><label><?php esc_html_e( 'Stylesheet handles to keep blocking (comma-separated)', 'wp-critical-css' ); ?><br>
-					<input type="text" class="regular-text" name="wpcc_handles" value="<?php echo esc_attr( implode( ', ', (array) get_option( 'wpcc_blocking_handles', array() ) ) ); ?>">
+					<input type="text" dir="ltr" class="regular-text" name="wpcc_handles" value="<?php echo esc_attr( implode( ', ', (array) get_option( 'wpcc_blocking_handles', array() ) ) ); ?>">
 				</label></p>
-				<button class="button" name="operation" value="settings"><?php esc_html_e( 'Save settings', 'wp-critical-css' ); ?></button>
+				<footer class="wpcc-actions"><button class="button button-primary" name="operation" value="settings"><?php esc_html_e( 'Save settings', 'wp-critical-css' ); ?></button></footer>
 			</form>
 		</details>
 	</div>
@@ -390,7 +391,7 @@ function wpcc_pagination( $page_num, $total, $page_url ) {
 	<?php
 }
 
-function wpcc_status_cards( $probe ) {
+function wpcc_status_summary( $probe ) {
 	$last   = (int) get_option( 'wpcc_last_delivery' );
 	$status = __( 'Not checked', 'wp-critical-css' );
 	if ( $probe ) {
@@ -418,17 +419,17 @@ function wpcc_dashboard_rows( $items, $selected ) {
 		?>
 		<tr>
 			<td><label><input type="checkbox" name="items[]" value="<?php echo esc_attr( $item->ID ); ?>" <?php checked( $selected, $item->ID ); ?>>
-			<?php echo esc_html( '' === $item->post_title ? '#' . $item->ID : get_the_title( $item ) ); ?></label>
+			<bdi><?php echo esc_html( '' === $item->post_title ? '#' . $item->ID : get_the_title( $item ) ); ?></bdi></label>
 			<?php echo esc_html( strtoupper( (string) $lang ) ); ?></td>
-			<td><span class="wpcc-pill wpcc-<?php echo esc_attr( $row['state'] ); ?>"><?php echo esc_html( $labels[ $row['state'] ] ); ?></span>
+			<td><span class="wpcc-state wpcc-<?php echo esc_attr( $row['state'] ); ?>"><?php echo esc_html( $labels[ $row['state'] ] ); ?></span>
 				<?php if ( in_array( $row['state'], array( 'failed', 'retry' ), true ) ) : ?>
 					<?php $code = (int) get_post_meta( $item->ID, '_wpcc_http_code', true ); ?>
-					<small><?php echo $code ? 'HTTP ' . esc_html( $code ) : esc_html__( 'No response', 'wp-critical-css' ); ?></small>
+					<small><bdi><?php echo $code ? 'HTTP ' . esc_html( $code ) : esc_html__( 'No response', 'wp-critical-css' ); ?></bdi></small>
 				<?php endif; ?>
 			</td>
-			<td><span class="wpcc-caption"><?php esc_html_e( 'Mobile', 'wp-critical-css' ); ?></span><?php echo esc_html( $row['mobile'] ? size_format( $row['mobile'], 1 ) : '—' ); ?></td>
-			<td><span class="wpcc-caption"><?php esc_html_e( 'Desktop', 'wp-critical-css' ); ?></span><?php echo esc_html( $row['desktop'] ? size_format( $row['desktop'], 1 ) : '—' ); ?></td>
-			<td><span class="wpcc-caption"><?php esc_html_e( 'Generated', 'wp-critical-css' ); ?></span><?php echo esc_html( $row['stamp'] ? wp_date( 'Y-m-d H:i', $row['stamp'] ) : '—' ); ?></td>
+			<td><span class="wpcc-caption"><?php esc_html_e( 'Mobile', 'wp-critical-css' ); ?></span><bdi dir="ltr"><?php echo esc_html( $row['mobile'] ? size_format( $row['mobile'], 1 ) : '—' ); ?></bdi></td>
+			<td><span class="wpcc-caption"><?php esc_html_e( 'Desktop', 'wp-critical-css' ); ?></span><bdi dir="ltr"><?php echo esc_html( $row['desktop'] ? size_format( $row['desktop'], 1 ) : '—' ); ?></bdi></td>
+			<td><span class="wpcc-caption"><?php esc_html_e( 'Generated', 'wp-critical-css' ); ?></span><bdi dir="ltr"><?php echo esc_html( $row['stamp'] ? wp_date( 'Y-m-d H:i', $row['stamp'] ) : '—' ); ?></bdi></td>
 		</tr>
 		<?php
 	}

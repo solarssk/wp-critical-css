@@ -59,7 +59,7 @@ Open **Settings → Critical CSS** to check the generator, review delivery statu
 
 ![Critical CSS dashboard with sample post statuses in WordPress 7.2](docs/images/panel1320.webp)
 
-[First setup](docs/images/setup1320.webp) · [Mobile setup](docs/images/setup390.webp) · [Mobile dashboard](docs/images/panel390.webp)
+[First setup](docs/images/setup1320.webp) · [Mobile setup](docs/images/setup390.webp) · [Mobile dashboard](docs/images/panel390.webp) · [RTL dashboard](docs/images/panel-rtl1320.webp) · [Mobile RTL](docs/images/panel-rtl390.webp)
 
 
 No account, no per-page limits, no third-party service touching your site's HTML.
