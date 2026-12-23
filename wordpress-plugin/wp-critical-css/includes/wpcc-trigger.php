@@ -138,8 +138,12 @@ function wpcc_send_webhook( $post_id, $attempt = 0 ) {
 	// Only the cron worker waits for admission. A fast delivery can precede this response.
 	update_post_meta( $post_id, '_wpcc_state', 'sending' );
 	$response = wpcc_generator_request( array( 'url' => $permalink ) );
-	$code     = (int) wp_remote_retrieve_response_code( $response );
-	$data     = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+	wpcc_record_response( $post_id, $attempt, $response );
+}
+
+function wpcc_record_response( $post_id, $attempt, $response ) {
+	$code = (int) wp_remote_retrieve_response_code( $response );
+	$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 	if ( 'sending' !== get_post_meta( $post_id, '_wpcc_state', true ) ) {
 		return;
 	}
