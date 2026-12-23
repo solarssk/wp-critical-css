@@ -9,7 +9,7 @@ command -v uv >/dev/null 2>&1 || {
 }
 uv pip compile .github/semgrep/requirements.in \
   --overrides .github/semgrep/overrides.txt \
-  --python-version 3.11 --python-platform x86_64-manylinux_2_28 \
+  --python-version 3.11.5 --python-platform x86_64-manylinux_2_28 \
   --generate-hashes --no-emit-index-url --no-emit-find-links \
   --custom-compile-command 'bash scripts/update-semgrep.sh' \
   --output-file .github/semgrep/requirements.txt

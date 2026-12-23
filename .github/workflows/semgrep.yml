@@ -68,11 +68,11 @@ jobs:
           fi
 
       - name: Guard wcmatch security floor
-        # Keep the GHSA-53pm-wgxf-c6qf fix when the lockfile is regenerated.
+        # Keep the GHSA-5fhc-4v76-7q52 fix when the lockfile is regenerated.
         run: |
           version=$(sed -n 's/^wcmatch==\([0-9.]*\).*/\1/p' .github/semgrep/requirements.txt)
-          if [ -z "$version" ] || [ "$(printf '%s\n11.2\n' "$version" | sort -V | head -n1)" != "11.2" ]; then
-            echo "::error file=.github/semgrep/requirements.txt::wcmatch is '${version:-missing}', expected >= 11.2. Check overrides.txt and regenerate with bash scripts/update-semgrep.sh."
+          if [ -z "$version" ] || [ "$(printf '%s\n13.0.1\n' "$version" | sort -V | head -n1)" != "13.0.1" ]; then
+            echo "::error file=.github/semgrep/requirements.txt::wcmatch is '${version:-missing}', expected >= 13.0.1. Check overrides.txt and regenerate with bash scripts/update-semgrep.sh."
             exit 1
           fi
 
