@@ -13,4 +13,4 @@ opentelemetry-instrumentation-requests==0.67b1
 opentelemetry-instrumentation-threading==0.67b1
 opentelemetry-util-http==0.67b1
 
-wcmatch==13.0
+wcmatch==13.0.1
