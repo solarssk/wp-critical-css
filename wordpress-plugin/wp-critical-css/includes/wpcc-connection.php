@@ -32,8 +32,11 @@ function wpcc_configured() {
 	return (bool) wpcc_connection()[1];
 }
 
-// HTTP is for a Docker service name or a private IPv4 address. Require HTTPS
-// for public hostnames. No userinfo, query strings, fragments or encoded paths.
+function wpcc_private_ipv4( $ip ) {
+	return filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) && preg_match( '/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/', $ip );
+}
+
+// Check syntax without DNS on dashboard renders. Resolve and pin at the request boundary.
 function wpcc_valid_endpoint( $url ) {
 	if ( strlen( $url ) > 1024 || ! preg_match( '~^https?://[a-zA-Z0-9.-]+(?::\d{1,5})?(?:/[a-zA-Z0-9_-]+)*/generate/?$~D', $url ) ) {
 		return false;
@@ -43,9 +46,42 @@ function wpcc_valid_endpoint( $url ) {
 	if ( ! filter_var( $host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME ) || 0 === ( $parts['port'] ?? 1 ) ) {
 		return false;
 	}
-	$docker  = preg_match( '/^[a-z][a-z0-9-]*$/iD', $host ) && 'localhost' !== strtolower( $host );
-	$private = filter_var( $host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) && preg_match( '/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/', $host );
-	return 'https' === $parts['scheme'] || $docker || $private;
+	$docker = preg_match( '/^[a-z][a-z0-9-]*$/iD', $host ) && 'localhost' !== strtolower( $host );
+	return 'https' === $parts['scheme'] || $docker || wpcc_private_ipv4( $host );
+}
+
+// Docker can return both RFC 1918 and unique-local IPv6 records. Use only a
+// checked IPv4 literal for transport so the HTTP client never resolves the name again.
+function wpcc_pin_http_endpoint( $url, $records ) {
+	$address = '';
+	foreach ( (array) $records as $record ) {
+		if ( isset( $record['ipv6'] ) && ! preg_match( '/^f[cd][0-9a-f]{2}:/i', $record['ipv6'] ) ) {
+			return '';
+		}
+		if ( isset( $record['ip'] ) ) {
+			if ( ! wpcc_private_ipv4( $record['ip'] ) ) {
+				return '';
+			}
+			$address = $record['ip'];
+		}
+	}
+	return $address ? preg_replace( '~^http://[^:/]+~', 'http://' . $address, $url ) : '';
+}
+
+function wpcc_generator_target( $url ) {
+	if ( 0 === stripos( $url, 'https://' ) ) {
+		return $url;
+	}
+	if ( ! wpcc_valid_endpoint( $url ) ) {
+		return '';
+	}
+	$host = wp_parse_url( $url, PHP_URL_HOST );
+	if ( wpcc_private_ipv4( $host ) ) {
+		return $url;
+	}
+	// The trailing dot excludes resolver search domains.
+	$records = function_exists( 'dns_get_record' ) ? dns_get_record( $host . '.', DNS_A | DNS_AAAA ) : false;
+	return wpcc_pin_http_endpoint( $url, $records );
 }
 
 function wpcc_store_connection( $url, $secret ) {
@@ -72,15 +108,21 @@ function wpcc_verify_and_save_pair( $pair ) {
 	return 'saved';
 }
 
+function wpcc_reset_connection() {
+	if ( false !== get_option( 'wpcc_connection', false ) && ! delete_option( 'wpcc_connection' ) ) {
+		return 'reset_failed';
+	}
+	delete_transient( 'wpcc_probe' );
+	return 'reset';
+}
+
 function wpcc_handle_connection() {
 	if ( ! wpcc_can_connect() ) {
 		wp_die( esc_html__( 'Access denied.', 'wp-critical-css' ) );
 	}
 	check_admin_referer( 'wpcc_connect', isset( $_POST['wpcc_reset'] ) ? '_wpcc_reset_nonce' : '_wpnonce' );
 	if ( isset( $_POST['wpcc_reset'] ) ) {
-		delete_option( 'wpcc_connection' );
-		delete_transient( 'wpcc_probe' );
-		$result = 'reset';
+		$result = wpcc_reset_connection();
 	} else {
 		$url    = isset( $_POST['wpcc_url'] ) && is_string( $_POST['wpcc_url'] ) ? trim( wp_unslash( $_POST['wpcc_url'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Strict endpoint validation before use.
 		$key    = isset( $_POST['wpcc_key'] ) && is_string( $_POST['wpcc_key'] ) ? wp_unslash( $_POST['wpcc_key'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validate exact printable bytes without altering credentials.
@@ -96,11 +138,12 @@ function wpcc_connection_notice() {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only status message.
 	$result   = isset( $_GET['wpcc_result'] ) ? sanitize_key( wp_unslash( $_GET['wpcc_result'] ) ) : '';
 	$messages = array(
-		'invalid' => __( 'Check the generator URL and enter a secret of 16 to 512 printable ASCII characters without spaces.', 'wp-critical-css' ),
-		'failed'  => __( 'Connection test failed. Check the URL, secret and generator version. Nothing was saved.', 'wp-critical-css' ),
-		'storage' => __( 'Could not save credentials. Check PHP Sodium and database access.', 'wp-critical-css' ),
-		'saved'   => __( 'Connection verified and saved. Regenerate one page to check delivery.', 'wp-critical-css' ),
-		'reset'   => __( 'Dashboard credentials removed.', 'wp-critical-css' ),
+		'invalid'      => __( 'Check the generator URL and enter a secret of 16 to 512 printable ASCII characters without spaces.', 'wp-critical-css' ),
+		'failed'       => __( 'Connection test failed. Check the URL, secret and generator version. Nothing was saved.', 'wp-critical-css' ),
+		'storage'      => __( 'Could not save credentials. Check PHP Sodium and database access.', 'wp-critical-css' ),
+		'saved'        => __( 'Connection verified and saved. Regenerate one page to check delivery. After an interruption, regenerate any pages marked Failed or No confirmation.', 'wp-critical-css' ),
+		'reset'        => __( 'Dashboard credentials removed. Once reconnected, regenerate pages marked Failed or No confirmation.', 'wp-critical-css' ),
+		'reset_failed' => __( 'Could not remove dashboard credentials. Check database access and try again.', 'wp-critical-css' ),
 	);
 	if ( isset( $messages[ $result ] ) ) {
 		echo '<output>' . esc_html( $messages[ $result ] ) . '</output>';
@@ -134,7 +177,7 @@ function wpcc_connection_intro( $stored, $url ) {
 }
 
 function wpcc_connection_status( $url ) {
-	$probe = get_transient( 'wpcc_probe' );
+	$probe = wpcc_cached_probe();
 	$last  = (int) get_option( 'wpcc_last_delivery' );
 	$state = __( 'Not checked', 'wp-critical-css' );
 	if ( $probe ) {

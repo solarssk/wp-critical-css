@@ -61,6 +61,8 @@ require_once $_tests_dir . '/includes/functions.php';
  * so 3 levels up is wordpress-plugin/.
  */
 function _wpcc_manually_load_plugin() { // NOSONAR php:S100 - leading underscore matches the WP core test-suite's own convention for its own internal helpers (e.g. _delete_all_data() in abstract-testcase.php), not this plugin's runtime naming. WordPress.NamingConventions.PrefixAllGlobals is already excluded for tests/php/* in .phpcs.xml.dist.
+	// Tests intercept the HTTP transport and do not depend on Docker DNS.
+	define( 'WPCC_GENERATOR_URL', 'http://192.168.10.11:3939/generate' );
 	require_once dirname( __DIR__, 3 ) . '/wp-critical-css/wp-critical-css.php';
 }
 tests_add_filter( 'muplugins_loaded', '_wpcc_manually_load_plugin' );

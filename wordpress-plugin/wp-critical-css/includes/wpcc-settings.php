@@ -185,7 +185,7 @@ function wpcc_available( $active ) {
 }
 
 function wpcc_diagnostics() {
-	$probe                                       = get_transient( 'wpcc_probe' );
+	$probe                                       = wpcc_cached_probe();
 	$queue                                       = wpcc_status_summary( $probe );
 	$queue['HTTP /status']                       = empty( $probe['code'] ) ? '—' : $probe['code'];
 	$queue[ __( 'Checked', 'wp-critical-css' ) ] = $probe ? wp_date( 'Y-m-d H:i:s', $probe['time'] ) : '—';

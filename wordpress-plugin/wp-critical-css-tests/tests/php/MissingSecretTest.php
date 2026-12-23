@@ -91,7 +91,7 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 	}
 
 	public function test_dashboard_connection_uses_a_verified_pair_without_php_constants() {
-		$url = 'http://example-generator:3939/generate';
+		$url = 'http://192.168.10.12:3939/generate';
 		$key = 'example-test-only-credential';
 		$this->assertSame( 'invalid', wpcc_store_connection( $url, $key ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -110,7 +110,7 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 'invalid', wpcc_store_connection( $url, '' ) );
 		$this->assertSame( 'saved', wpcc_store_connection( $url, $key ) );
-		$this->assertSame( array( 'http://example-generator:3939/status', 0 ), $requests[0] );
+		$this->assertSame( array( 'http://192.168.10.12:3939/status', 0 ), $requests[0] );
 		$this->assertStringNotContainsString( $key, get_option( 'wpcc_connection' ) );
 		$this->assertTrue( wpcc_configured() );
 		$this->assertSame( 'failed', wpcc_store_connection( 'https://other.example/generate', 'example-other-credential' ) );
@@ -170,6 +170,35 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		}
 		$this->assertFalse( get_option( 'wpcc_connection' ) );
 		$this->assertFalse( get_transient( 'wpcc_probe' ) );
+	}
+
+	public function test_reset_failure_keeps_probe_and_absent_reset_is_safe() {
+		$this->assertSame( 'reset', wpcc_reset_connection() );
+		set_transient( 'wpcc_probe', array( 'ok' => true ) );
+		// Simulate a visible override whose backing row cannot be deleted.
+		add_filter(
+			'pre_option_wpcc_connection',
+			static function () {
+				return 'stored';
+			}
+		);
+		$this->assertSame( 'reset_failed', wpcc_reset_connection() );
+		$this->assertTrue( get_transient( 'wpcc_probe' )['ok'] );
+	}
+
+	public function test_http_target_is_pinned_before_sending_credentials() {
+		$url     = 'http://generator:3939/api/generate';
+		$private = array( 'ip' => '172.20.1.5' );
+		$local   = array( 'ipv6' => 'fd00::1' );
+		$this->assertSame( 'http://172.20.1.5:3939/api/generate', wpcc_pin_http_endpoint( $url, array( $private, $local ) ) );
+		foreach ( array( false, array(), array( $local ), array( $private, array( 'ip' => '203.0.113.1' ) ), array( $private, array( 'ipv6' => '2001:db8::1' ) ) ) as $records ) {
+			$this->assertSame( '', wpcc_pin_http_endpoint( $url, $records ) );
+		}
+		$this->assertSame( 'https://example.org/generate', wpcc_generator_target( 'https://example.org/generate' ) );
+		$pair = array( 'http://example.org/generate', 'example-test-only-credential' );
+		foreach ( array( null, array( 'url' => 'https://example.org/' ) ) as $payload ) {
+			$this->assertSame( 'wpcc_endpoint', wpcc_generator_request( $payload, $pair )->get_error_code() );
+		}
 	}
 
 	public function test_endpoint_validation() {

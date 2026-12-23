@@ -30,15 +30,30 @@ function wpcc_dashboard_assets() {
 
 add_action( 'admin_menu', 'wpcc_register_dashboard' );
 
+function wpcc_probe_identity( $pair ) {
+	return hash_hmac( 'sha256', wp_json_encode( $pair ), wpcc_connection_key() );
+}
+
+function wpcc_cached_probe() {
+	$result = get_transient( 'wpcc_probe' );
+	if ( ! is_string( $result['identity'] ?? null ) || ! hash_equals( wpcc_probe_identity( wpcc_connection() ), $result['identity'] ) ) {
+		return false;
+	}
+	return $result;
+}
+
 function wpcc_probe( $candidate = null ) {
+	// Bind the result to the pair actually sent, even if a concurrent save finishes first.
+	$pair     = $candidate ?? wpcc_connection();
 	$start    = microtime( true );
-	$response = wpcc_generator_request( null, $candidate );
+	$response = wpcc_generator_request( null, $pair );
 	$data     = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 	$code     = (int) wp_remote_retrieve_response_code( $response );
 	$valid    = 200 === $code && 'ok' === ( $data['status'] ?? '' )
 		&& is_int( $data['queueLength'] ?? null ) && is_int( $data['capacity'] ?? null )
 		&& $data['queueLength'] >= 0 && $data['capacity'] > 0;
 	$result   = array(
+		'identity' => wpcc_probe_identity( $pair ),
 		'ok'       => $valid,
 		'code'     => $code,
 		'length'   => $valid ? $data['queueLength'] : 0,
@@ -62,7 +77,7 @@ function wpcc_health_checks( $tests ) {
 }
 
 function wpcc_health_result() {
-	$result = get_transient( 'wpcc_probe' );
+	$result = wpcc_cached_probe();
 	if ( ! $result ) {
 		$result = wpcc_probe();
 	}
@@ -320,7 +335,7 @@ function wpcc_connected_dashboard() {
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab.
 	$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
-	$probe    = get_transient( 'wpcc_probe' );
+	$probe    = wpcc_cached_probe();
 	$endpoint = admin_url( 'admin-post.php' );
 	$summary  = wpcc_status_summary( $probe );
 	?>

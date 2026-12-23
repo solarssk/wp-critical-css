@@ -183,6 +183,10 @@ function wpcc_generator_request( $payload = null, $connection = null ) {
 	if ( ! $secret ) {
 		return new WP_Error( 'wpcc_unconfigured' );
 	}
+	$url = wpcc_generator_target( $url );
+	if ( ! $url ) {
+		return new WP_Error( 'wpcc_endpoint' );
+	}
 	if ( null === $payload ) {
 		$url = preg_replace( '~/generate/?$~', '/status', $url, 1, $count );
 		if ( ! $count ) {
@@ -214,7 +218,7 @@ function wpcc_matches_dispatch( $phase, $token, $attempt, $expected ) {
 }
 
 function wpcc_send_webhook( $post_id, $attempt = 0, $expected = '' ) {
-	if ( ! wpcc_configured() || ! wpcc_receiver_post_is_eligible( $post_id ) || get_post_meta( $post_id, '_wpcc_excluded', true ) ) {
+	if ( ! wpcc_receiver_post_is_eligible( $post_id ) || get_post_meta( $post_id, '_wpcc_excluded', true ) ) {
 		return;
 	}
 	list( $phase, $token ) = wpcc_job( $post_id );

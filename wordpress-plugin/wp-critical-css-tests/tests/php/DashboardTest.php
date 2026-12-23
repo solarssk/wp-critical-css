@@ -442,6 +442,41 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( $key ) );
 	}
 
+	public function test_late_probe_cannot_certify_another_connection() {
+		$pair  = wpcc_connection();
+		$probe = array( 'ok' => true );
+		set_transient( 'wpcc_probe', $probe, 60 );
+		$this->assertFalse( wpcc_cached_probe() );
+		$probe['identity'] = wpcc_probe_identity( array( $pair[0], 'another-example-secret' ) );
+		set_transient( 'wpcc_probe', $probe, 60 );
+		$this->assertFalse( wpcc_cached_probe() );
+		$probe['identity'] = wpcc_probe_identity( array( 'https://other.example/generate', $pair[1] ) );
+		set_transient( 'wpcc_probe', $probe, 60 );
+		$this->assertFalse( wpcc_cached_probe() );
+		$probe['identity'] = wpcc_probe_identity( $pair );
+		set_transient( 'wpcc_probe', $probe, 60 );
+		$this->assertSame( $probe, wpcc_cached_probe() );
+	}
+
+	public function test_unreadable_override_retries_a_due_job_without_sending() {
+		$id = self::factory()->post->create();
+		wpcc_queue_post( $id );
+		$token = wpcc_job( $id )[1];
+		update_option( 'wpcc_connection', 'unreadable' );
+		add_filter(
+			'pre_http_request',
+			static function () {
+				throw new RuntimeException( 'No dispatch without credentials.' );
+			}
+		);
+		wpcc_send_webhook( $id, 0, $token );
+		$this->assertSame( 'retry', wpcc_job( $id )[0] );
+		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 1, $token ) ) );
+		wpcc_send_webhook( $id, 1, $token );
+		wpcc_send_webhook( $id, 2, $token );
+		$this->assertSame( 'failed', wpcc_job( $id )[0] );
+	}
+
 	public function test_explicit_connection_override_and_configuration_fallback() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		add_filter(
@@ -531,9 +566,10 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Queue full', wpcc_probe_advice( $probe ) );
 		$probe['length'] = 1;
 		$this->assertStringContainsString( 'verify delivery', wpcc_probe_advice( $probe ) );
-		$probe['ok']   = false;
-		$probe['code'] = 403;
+		$probe['ok']       = false;
+		$probe['code']     = 403;
 		$this->assertStringContainsString( 'Access denied', wpcc_probe_advice( $probe ) );
+		$probe['identity'] = wpcc_probe_identity( wpcc_connection() );
 		set_transient( 'wpcc_probe', $probe, 60 );
 		wp_schedule_single_event( time() - 600, 'wpcc_dispatch_webhook', array( 321, 0, 'test' ) );
 		ob_start();
