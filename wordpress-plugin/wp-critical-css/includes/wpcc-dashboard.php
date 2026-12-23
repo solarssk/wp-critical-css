@@ -285,6 +285,10 @@ function wpcc_dashboard() {
 		echo '</div>';
 		return;
 	}
+	wpcc_connected_dashboard();
+}
+
+function wpcc_connected_dashboard() {
 	list( $page_num, $search, $selected, $done ) = wpcc_table_filters();
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab.

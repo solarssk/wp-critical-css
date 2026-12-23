@@ -35,7 +35,7 @@ function wpcc_configured() {
 // HTTP is for a Docker service name or a private IPv4 address. Require HTTPS
 // for public hostnames. No userinfo, query strings, fragments or encoded paths.
 function wpcc_valid_endpoint( $url ) {
-	if ( strlen( $url ) > 1024 || ! preg_match( '~^https?://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?(?:/[a-zA-Z0-9_-]+)*/generate/?$~D', $url ) ) {
+	if ( strlen( $url ) > 1024 || ! preg_match( '~^https?://[a-zA-Z0-9.-]+(?::\d{1,5})?(?:/[a-zA-Z0-9_-]+)*/generate/?$~D', $url ) ) {
 		return false;
 	}
 	$parts = wp_parse_url( $url );
@@ -55,7 +55,10 @@ function wpcc_store_connection( $url, $secret ) {
 	if ( ! function_exists( 'sodium_crypto_secretbox' ) || ! function_exists( 'sodium_crypto_secretbox_open' ) ) {
 		return 'storage';
 	}
-	$pair  = array( $url, $secret );
+	return wpcc_verify_and_save_pair( array( $url, $secret ) );
+}
+
+function wpcc_verify_and_save_pair( $pair ) {
 	$probe = wpcc_probe( $pair );
 	if ( ! $probe['ok'] ) {
 		return 'failed';
