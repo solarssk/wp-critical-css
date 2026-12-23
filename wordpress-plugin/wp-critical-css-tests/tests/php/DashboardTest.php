@@ -566,8 +566,8 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Queue full', wpcc_probe_advice( $probe ) );
 		$probe['length'] = 1;
 		$this->assertStringContainsString( 'verify delivery', wpcc_probe_advice( $probe ) );
-		$probe['ok']       = false;
-		$probe['code']     = 403;
+		$probe['ok']   = false;
+		$probe['code'] = 403;
 		$this->assertStringContainsString( 'Access denied', wpcc_probe_advice( $probe ) );
 		$probe['identity'] = wpcc_probe_identity( wpcc_connection() );
 		set_transient( 'wpcc_probe', $probe, 60 );

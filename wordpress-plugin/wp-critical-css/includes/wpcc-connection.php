@@ -65,7 +65,7 @@ function wpcc_pin_http_endpoint( $url, $records ) {
 			$address = $record['ip'];
 		}
 	}
-	return $address ? preg_replace( '~^http://[^:/]+~', 'http://' . $address, $url ) : '';
+	return $address ? preg_replace( '~^(http://)[^:/]+~', '${1}' . $address, $url ) : '';
 }
 
 function wpcc_generator_target( $url ) {
@@ -76,9 +76,10 @@ function wpcc_generator_target( $url ) {
 		return '';
 	}
 	$host = wp_parse_url( $url, PHP_URL_HOST );
-	if ( wpcc_private_ipv4( $host ) ) {
-		return $url;
-	}
+	return wpcc_private_ipv4( $host ) ? $url : wpcc_resolve_docker_endpoint( $url, $host );
+}
+
+function wpcc_resolve_docker_endpoint( $url, $host ) {
 	// The trailing dot excludes resolver search domains.
 	$records = function_exists( 'dns_get_record' ) ? dns_get_record( $host . '.', DNS_A | DNS_AAAA ) : false;
 	return wpcc_pin_http_endpoint( $url, $records );

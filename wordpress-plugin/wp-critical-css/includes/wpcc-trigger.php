@@ -184,14 +184,14 @@ function wpcc_generator_request( $payload = null, $connection = null ) {
 		return new WP_Error( 'wpcc_unconfigured' );
 	}
 	$url = wpcc_generator_target( $url );
-	if ( ! $url ) {
-		return new WP_Error( 'wpcc_endpoint' );
-	}
 	if ( null === $payload ) {
 		$url = preg_replace( '~/generate/?$~', '/status', $url, 1, $count );
 		if ( ! $count ) {
-			return new WP_Error( 'wpcc_endpoint' );
+			$url = '';
 		}
+	}
+	if ( ! $url ) {
+		return new WP_Error( 'wpcc_endpoint' );
 	}
 	return wp_remote_post(
 		$url,
