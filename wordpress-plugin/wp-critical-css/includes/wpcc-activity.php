@@ -26,7 +26,7 @@ function wpcc_event( $id, $state, $reason = '', $duration = 0 ) {
 	$duration = absint( $duration );
 	$time     = time();
 	$key      = 'wpcc_evt_' . number_format( microtime( true ), 6, '.', '' ) . '_' . wp_generate_uuid4();
-	if ( ! isset( wpcc_state_labels()[ $state ] ) || ( $reason && ! isset( wpcc_reasons()[ $reason ] ) && ! preg_match( '/^HTTP [1-5][0-9]{2}$/D', $reason ) ) ) {
+	if ( ! isset( wpcc_state_labels()[ $state ] ) || ( $reason && ! isset( wpcc_reasons()[ $reason ] ) && ! preg_match( '/^HTTP [1-5]\d{2}$/D', $reason ) ) ) {
 		return;
 	}
 	add_option( $key, wp_json_encode( compact( 'id', 'time', 'state', 'reason', 'duration' ) ), '', false );
@@ -92,7 +92,7 @@ function wpcc_activity_stats( $events ) {
 	$total   = array_sum( $counts );
 	$limited = 500 === count( $events ) && end( $events )['time'] >= time() - DAY_IN_SECONDS;
 	?>
-	<section class="wpcc-status">
+	<section class="wpcc-status wpcc-totals">
 		<div><small><?php echo $limited ? esc_html__( 'Success rate · last 500 events', 'wp-critical-css' ) : esc_html__( 'Success rate · 24h', 'wp-critical-css' ); ?></small><strong><?php echo $total ? esc_html( number_format_i18n( 100 * $counts['ready'] / $total, 1 ) . '%' ) : '—'; ?></strong></div>
 		<?php foreach ( $counts as $state => $count ) : ?>
 			<div><small><?php echo esc_html( wpcc_state_labels()[ $state ] ); ?></small><strong><?php echo esc_html( $count ); ?></strong></div>
@@ -133,27 +133,35 @@ function wpcc_activity_row( $event ) {
 	<?php
 }
 
-function wpcc_activity( $page_num, $search ) {
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only table filter.
-	$filter = isset( $_GET['event'] ) ? sanitize_key( wp_unslash( $_GET['event'] ) ) : '';
-	$events = wpcc_events();
-	$labels = array_intersect_key( wpcc_state_labels(), array_flip( array( 'ready', 'partial', 'failed', 'scheduled', 'queued', 'running', 'retry' ) ) );
-	$names  = array();
-	$rows   = array();
+function wpcc_filter_events( $events, $filter, $search ) {
+	$names = array();
+	$rows  = array();
 	foreach ( $events as $event ) {
 		$id = $event['id'];
 		if ( $filter && $filter !== $event['state'] ) {
 			continue;
 		}
-		if ( $search ) {
+		if ( $search && '#' === $search[0] && '#' . $id !== $search ) {
+			continue;
+		}
+		if ( $search && '#' !== $search[0] ) {
 			$names[ $id ] = $names[ $id ] ?? ( $id ? get_the_title( $id ) : '' );
-			if ( false === stripos( $names[ $id ], $search ) && '#' . $id !== $search ) {
+			if ( false === stripos( $names[ $id ], $search ) ) {
 				continue;
 			}
 		}
 		$rows[] = $event;
 	}
-	$url = add_query_arg(
+	return $rows;
+}
+
+function wpcc_activity( $page_num, $search ) {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only table filter.
+	$filter = isset( $_GET['event'] ) ? sanitize_key( wp_unslash( $_GET['event'] ) ) : '';
+	$events = wpcc_events();
+	$labels = array_intersect_key( wpcc_state_labels(), array_flip( array( 'ready', 'partial', 'failed', 'scheduled', 'queued', 'running', 'retry' ) ) );
+	$rows   = wpcc_filter_events( $events, $filter, $search );
+	$url    = add_query_arg(
 		array(
 			'tab'   => 'activity',
 			'event' => $filter,

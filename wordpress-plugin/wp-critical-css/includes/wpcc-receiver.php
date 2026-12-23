@@ -315,16 +315,9 @@ function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each 
 // newer tracked job. The post ID is a hint, not authority to change the URL.
 function wpcc_callback_owner( $url, $token ) {
 	if ( null === $token ) {
-		if ( wpcc_front_page_option_prefix( $url ) ) {
-			$id = (int) get_option( 'page_on_front' );
-			return $id && wpcc_webhook_permalink( $id ) === $url ? $id : 0;
-		}
-		return $url ? url_to_postid( $url ) : 0;
+		return wpcc_sweep_owner( $url );
 	}
-	if ( ! is_string( $token ) || ! $url ) {
-		return false;
-	}
-	$id = (int) $token;
+	$id = is_string( $token ) && $url ? (int) $token : 0;
 	if ( ! $id || ! wpcc_receiver_post_is_eligible( $id ) || wpcc_job( $id )[1] !== $token || wpcc_webhook_permalink( $id ) !== $url ) {
 		return false;
 	}
@@ -354,4 +347,12 @@ function wpcc_started( $id, $token ) {
 			return;
 		}
 	}
+}
+
+function wpcc_sweep_owner( $url ) {
+	if ( wpcc_front_page_option_prefix( $url ) ) {
+		$id = (int) get_option( 'page_on_front' );
+		return $id && wpcc_webhook_permalink( $id ) === $url ? $id : 0;
+	}
+	return $url ? url_to_postid( $url ) : 0;
 }

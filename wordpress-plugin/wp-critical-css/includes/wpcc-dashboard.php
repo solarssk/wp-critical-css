@@ -439,7 +439,9 @@ function wpcc_dashboard_rows( $items, $selected ) {
 			<td><span class="wpcc-state wpcc-<?php echo esc_attr( $row['state'] ); ?>"><?php echo esc_html( $labels[ $row['state'] ] ); ?></span>
 				<?php if ( in_array( $row['state'], array( 'failed', 'retry' ), true ) ) : ?>
 					<?php $code = (int) get_post_meta( $item->ID, '_wpcc_http_code', true ); ?>
-					<small><bdi><?php echo $code ? 'HTTP ' . esc_html( $code ) : ''; ?></bdi></small>
+					<?php if ( $code ) : ?>
+						<small><bdi>HTTP <?php echo esc_html( $code ); ?></bdi></small>
+					<?php endif; ?>
 					<a href="<?php echo esc_url( add_query_arg( 's', '%23' . $item->ID, add_query_arg( 'tab', 'activity', wpcc_admin_url() ) ) ); ?>"><?php esc_html_e( 'Details', 'wp-critical-css' ); ?></a>
 				<?php endif; ?>
 			</td>

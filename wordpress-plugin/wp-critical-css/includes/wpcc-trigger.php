@@ -171,13 +171,8 @@ function wpcc_send_webhook( $post_id, $attempt = 0, $expected = '' ) {
 		return;
 	}
 	list( $phase, $token ) = wpcc_job( $post_id );
-	if ( $attempt && ( ! $expected || $token !== $expected || 'retry' !== $phase ) ) {
-		return;
-	}
-	if ( ! $attempt && 'scheduled' !== $phase ) {
-		return;
-	}
-	if ( ! wpcc_transition( $post_id, $token, $phase, 'sending' ) ) {
+	$matches               = $attempt ? $expected && $token === $expected && 'retry' === $phase : 'scheduled' === $phase;
+	if ( ! $matches || ! wpcc_transition( $post_id, $token, $phase, 'sending' ) ) {
 		return;
 	}
 	$permalink = wpcc_webhook_permalink( $post_id );
@@ -209,7 +204,8 @@ function wpcc_record_response( $post_id, $attempt, $response, $token ) {
 		return;
 	}
 	update_post_meta( $post_id, '_wpcc_http_code', $code );
-	wpcc_event( $post_id, $phase, 'queued' === $phase ? '' : ( $code ? 'HTTP ' . $code : 'NETWORK' ) );
+	$reason = $code ? 'HTTP ' . $code : 'NETWORK';
+	wpcc_event( $post_id, $phase, 'queued' === $phase ? '' : $reason );
 	if ( 'retry' === $phase ) {
 		wpcc_schedule_attempt( $post_id, $attempt + 1, $token );
 	}

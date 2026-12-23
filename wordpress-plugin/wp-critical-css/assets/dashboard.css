@@ -157,6 +157,9 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 	.wpcc-tabs a, .wpcc-log td summary { padding-block: 12px; }
 }
 @media (max-width: 680px) {
+	.wpcc-totals { grid-template-columns: repeat(3, 1fr); }
+	.wpcc-totals div:nth-child(3) { text-align: center; }
+	.wpcc-totals div:last-child { text-align: end; }
 	.wpcc-log header input[type=search] { flex-basis: 100%; max-width: none; }
 	.wpcc-log header select { flex: 1; }
 	.wpcc-log td:last-child:empty { display: none; }
