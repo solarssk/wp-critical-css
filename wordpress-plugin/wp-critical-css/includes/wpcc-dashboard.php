@@ -376,7 +376,7 @@ function wpcc_connected_dashboard() {
 				<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
 					<input type="hidden" name="page" value="wpcc">
 					<input type="hidden" name="rows" value="<?php echo esc_attr( $size ); ?>">
-					<input type="search" dir="auto" name="s" aria-label="<?php esc_attr_e( 'Search posts', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Search posts and pages', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
+					<input type="search" dir="auto" name="s" aria-label="<?php esc_attr_e( 'Search posts and pages', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Title or keyword', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
 					<button class="button"><?php esc_html_e( 'Search', 'wp-critical-css' ); ?></button>
 				</form>
 				<form class="wpcc-bulk" id="wpcc-batch" method="post" action="<?php echo esc_url( $endpoint ); ?>">
