@@ -47,6 +47,7 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		// to wpcc_schedule_notify), so this asserts against its real effect
 		// rather than calling the function a second time.
 		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $post_id ) ) );
+		$this->assertFalse( metadata_exists( 'post', $post_id, '_wpcc_state' ) );
 	}
 
 	public function test_admin_notice_is_shown_for_a_user_who_can_activate_plugins() {
@@ -76,5 +77,16 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		$output = ob_get_clean();
 
 		$this->assertSame( '', $output );
+	}
+
+	public function test_first_run_shows_setup_instead_of_an_unusable_queue() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		wpcc_dashboard();
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'wpcc-setup', $html );
+		$this->assertStringContainsString( 'wpcc-first-run', $html );
+		$this->assertStringContainsString( 'WPCC_SHARED_SECRET', $html );
+		$this->assertStringNotContainsString( 'wpcc_manage', $html );
 	}
 }

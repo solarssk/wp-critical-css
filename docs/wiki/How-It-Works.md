@@ -109,3 +109,7 @@ A stylesheet that is not render-blocking in the first place (its own `media` is 
 - **No elevated container capability.** Chrome runs with its own sandbox off and the container is hardened instead (the sandbox plus the capability it needs did not work cleanly with the read-only container); see [Security Overview](Security-Overview).
 
 The full architecture notes are in the repository: [docs/ARCHITECTURE.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/ARCHITECTURE.md).
+
+## Delivery status
+
+Saving a published post schedules WP-Cron. Only the cron worker waits up to three seconds for a queue acknowledgement. Network failures, HTTP 429 and server errors get two more attempts after 30 and 60 seconds, subject to cron availability. A queued job is not a completed render. A partial delivery keeps the normal stylesheets blocking until a complete pair arrives. Configure both endpoints at their final addresses because credential-bearing requests do not follow redirects.

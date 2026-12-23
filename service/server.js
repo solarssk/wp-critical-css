@@ -37,6 +37,7 @@ import {
 	stripInapplicableMediaQueries,
 	SERVED_WIDTH_RANGES,
 	createJobQueue,
+	renderFailure,
 } from './lib.js';
 import { generateCriticalCss } from './critical-css.js';
 import { buildSharedCssPlan } from './shared-css.js';
@@ -95,6 +96,8 @@ const VIEWPORTS = {
 // comment above) while still being a real ceiling, not a symbolic one.
 const MAX_QUEUE_LENGTH = parsePositiveInt(process.env.MAX_QUEUE_LENGTH, 500, 'MAX_QUEUE_LENGTH');
 
+// A duplicate waiting URL serves the latest request. Running jobs retain their own ID.
+const pending = new Map();
 const queue = createJobQueue({ maxLength: MAX_QUEUE_LENGTH, handle: generateAndSubmit, logPrefix: '[critical-css]' });
 
 /**
@@ -105,12 +108,15 @@ const queue = createJobQueue({ maxLength: MAX_QUEUE_LENGTH, handle: generateAndS
  * caller receiving 202 has no reason to retry, so that URL was just gone -
  * this lets the route report a real, retryable failure instead.
  */
-function enqueue(url) {
+function enqueue(url, requestId) {
 	if (!isAllowedUrl(url, ALLOWED_HOSTNAME)) {
 		console.warn(`[critical-css] refusing to queue disallowed URL: ${logSafe(url)}`); // NOSONAR jssecurity:S5145 - logSafe() JSON.stringifies the value, escaping CR/LF and control characters before it reaches the log
 		return 'disallowed';
 	}
-	return queue.add(url);
+	if (requestId) pending.set(url, requestId);
+	const result = queue.add(url);
+	if (result === 'full') pending.delete(url);
+	return result;
 }
 
 const RECEIVER_TIMEOUT_MS = 10_000;
@@ -133,18 +139,19 @@ const RECEIVER_RETRY_BASE_DELAY_MS = 500;
  * retry can't fix, and retrying it would just delay surfacing the real
  * problem.
  */
-async function postToReceiverWithRetry(body) {
+async function postToReceiverWithRetry(body, attempts = RECEIVER_MAX_ATTEMPTS, timeout = RECEIVER_TIMEOUT_MS) {
 	let lastError;
-	for (let attempt = 1; attempt <= RECEIVER_MAX_ATTEMPTS; attempt++) {
+	for (let attempt = 1; attempt <= attempts; attempt++) {
 		try {
 			const res = await fetch(WP_RECEIVER_URL, {
+				redirect: 'manual', // Never forward the shared credential to a redirect target.
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
 					'X-WPCC-Secret': SHARED_SECRET,
 				},
 				body,
-				signal: AbortSignal.timeout(RECEIVER_TIMEOUT_MS),
+				signal: AbortSignal.timeout(timeout),
 			});
 			if (res.ok || res.status < 500) {
 				return res; // success, or a permanent rejection nothing here can fix
@@ -153,7 +160,7 @@ async function postToReceiverWithRetry(body) {
 		} catch (err) {
 			lastError = err; // network error or timeout - worth retrying
 		}
-		if (attempt < RECEIVER_MAX_ATTEMPTS) {
+		if (attempt < attempts) {
 			// logSafe() here, not just err.message straight - lastError.message
 			// can be the WordPress receiver's own response body (see the 5xx
 			// branch above, which folds the start of that body - readBodyPreview(),
@@ -179,6 +186,40 @@ async function postToReceiverWithRetry(body) {
  * logSafe(), so `console` is what it is given.
  */
 async function generateAndSubmit(url) {
+	const request_id = pending.get(url);
+	pending.delete(url);
+	// A progress notification is best effort. Never delay rendering for retries.
+	if (request_id) {
+		try {
+			const ack = await postToReceiverWithRetry(JSON.stringify({ url, request_id, started: true }), 1, 1500);
+			await ack.body?.cancel();
+		} catch {
+			console.warn('[critical-css] progress notification unavailable');
+		}
+	}
+	const start = Date.now();
+	let css;
+	try {
+		css = await renderPage(url);
+	} catch (error) {
+		const failure = { url, request_id, failure: renderFailure(error), duration_ms: Date.now() - start };
+		try {
+			const report = await postToReceiverWithRetry(JSON.stringify(failure));
+			if (!report.ok) console.warn('[critical-css] failure report rejected', report.status);
+		} catch {
+			console.warn('[critical-css] failure report could not reach WordPress');
+		}
+		throw error;
+	}
+	const payload = { url, request_id, duration_ms: Date.now() - start, ...css };
+	const res = await postToReceiverWithRetry(JSON.stringify(payload));
+	if (!res.ok) {
+		throw new Error(`WordPress receiver returned ${res.status}: ${await readBodyPreview(res)}`);
+	}
+	console.log(`[critical-css] delivered for ${logSafe(url)}`);
+}
+
+async function renderPage(url) {
 	console.log(`[critical-css] generating for ${logSafe(url)}`);
 
 	const [mobile, desktop] = await generateCriticalCss({
@@ -214,15 +255,8 @@ async function generateAndSubmit(url) {
 	});
 
 	const plan = buildSharedCssPlan(mobile, desktop);
-	const payload = { url, css_mobile: mobile, css_desktop: desktop };
-	if (plan) payload.css_shared_plan = plan;
-	const res = await postToReceiverWithRetry(JSON.stringify(payload));
-
-	if (!res.ok) {
-		throw new Error(`WordPress receiver returned ${res.status}: ${await readBodyPreview(res)}`);
-	}
-
-	console.log(`[critical-css] delivered for ${logSafe(url)}`);
+	if (!mobile && !desktop) throw new Error('Empty render');
+	return { css_mobile: mobile, css_desktop: desktop, css_shared_plan: plan || undefined };
 }
 
 /**
@@ -427,6 +461,14 @@ app.get('/health', (req, res) => {
 	res.json({ status: 'ok', queueLength: queue.length, queueFull: queue.length >= MAX_QUEUE_LENGTH, processing: queue.processing });
 });
 
+app.post('/status', (req, res) => {
+	if (!isValidSecret(req.get('X-WPCC-Secret'), SHARED_SECRET)) {
+		return res.status(403).json({ error: 'forbidden' });
+	}
+	res.set('Cache-Control', 'no-store');
+	res.json({ status: 'ok', queueLength: queue.length, capacity: MAX_QUEUE_LENGTH, processing: queue.processing });
+});
+
 app.post('/generate', (req, res) => {
 	if (!isValidSecret(req.get('X-WPCC-Secret'), SHARED_SECRET)) {
 		return res.status(403).json({ error: 'forbidden' });
@@ -442,7 +484,11 @@ app.post('/generate', (req, res) => {
 		return res.status(400).json({ error: `url is required and must be on ${ALLOWED_HOSTNAME}` });
 	}
 
-	const result = enqueue(url);
+	const id = req.body.request_id;
+	if (id !== undefined && (typeof id !== 'string' || !/^[1-9]\d{0,18}\.[a-f0-9-]{36}$/.test(id))) {
+		return res.status(400).json({ error: 'invalid request ID' });
+	}
+	const result = enqueue(url, id);
 	if (result === 'full') {
 		// 503, not 202: the URL was NOT accepted, and this is retryable once
 		// the queue has drained - an authenticated webhook caller getting a

@@ -22,7 +22,7 @@ add_action( 'wp_head', 'wpcc_inline_critical_css', 1 );
 
 if ( ! function_exists( 'wpcc_inline_critical_css' ) ) {
 	function wpcc_inline_critical_css() { // NOSONAR php:S100 - WordPress Coding Standards mandate snake_case; matches every other function in this plugin
-		if ( is_admin() ) {
+		if ( is_admin() || ( is_singular() && get_post_meta( get_queried_object_id(), '_wpcc_excluded', true ) ) ) {
 			return;
 		}
 
@@ -34,11 +34,13 @@ if ( ! function_exists( 'wpcc_inline_critical_css' ) ) {
 			if ( '' === $prefix ) {
 				return;
 			}
+			$partial = get_option( $prefix . 'partial', false );
 			$mobile  = wpcc_sanitize_css( get_option( $prefix . 'mobile', '' ) );
 			$desktop = wpcc_sanitize_css( get_option( $prefix . 'desktop', '' ) );
 			$plan    = get_option( $prefix . 'shared_plan', null );
 		} elseif ( is_singular() ) {
 			$post_id = get_queried_object_id();
+			$partial = get_post_meta( $post_id, '_wpcc_partial', true );
 			$mobile  = wpcc_sanitize_css( get_post_meta( $post_id, '_wpcc_critical_css_mobile', true ) );
 			$desktop = wpcc_sanitize_css( get_post_meta( $post_id, '_wpcc_critical_css_desktop', true ) );
 			$plan    = get_post_meta( $post_id, '_wpcc_critical_css_shared_plan', true );
@@ -67,7 +69,8 @@ if ( ! function_exists( 'wpcc_inline_critical_css' ) ) {
 		echo '</style>';
 
 		// Signal to the style_loader_tag filter below that it's safe to defer on THIS request - we have a critical-CSS safety net in place.
-		$GLOBALS['wpcc_critical_css_active'] = true;
+		// Keep normal blocking styles for partial deliveries, including mixed generations.
+		$GLOBALS['wpcc_critical_css_active'] = ! $partial && '' !== $mobile && '' !== $desktop;
 	}
 }
 
@@ -83,7 +86,7 @@ if ( ! function_exists( 'wpcc_defer_stylesheet' ) ) {
 	 */
 	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- $handle is a required part of the style_loader_tag filter's own signature; same reasoning as the NOSONAR S1172 note below.
 	function wpcc_defer_stylesheet( $html, $handle ) { // NOSONAR php:S100,S1142,S1172 - WordPress Coding Standards mandate snake_case; each return is a distinct short-circuit ("nothing to defer" / "not a stylesheet tag" / "media already excludes it"), not a single-exit candidate; $handle is a required part of the style_loader_tag filter's own signature, see the docblock above
-		if ( empty( $GLOBALS['wpcc_critical_css_active'] ) || is_admin() ) {
+		if ( empty( $GLOBALS['wpcc_critical_css_active'] ) || is_admin() || get_option( 'wpcc_disable_defer' ) || in_array( $handle, (array) get_option( 'wpcc_blocking_handles', array() ), true ) ) {
 			return $html;
 		}
 

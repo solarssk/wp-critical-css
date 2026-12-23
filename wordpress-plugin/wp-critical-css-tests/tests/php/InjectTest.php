@@ -182,4 +182,13 @@ class WPCCInjectTest extends WP_UnitTestCase {
 			remove_filter( 'wpml_home_url', $language_home );
 		}
 	}
+
+	public function test_selected_handles_keep_blocking() {
+		update_option( 'wpcc_blocking_handles', array( 'theme' ) );
+		$GLOBALS['wpcc_critical_css_active'] = true;
+		$link                                = '<link rel="stylesheet" href="/theme.css">';
+		$this->assertSame( $link, wpcc_defer_stylesheet( $link, 'theme' ) );
+		$this->assertNotSame( $link, wpcc_defer_stylesheet( $link, 'other' ) );
+		unset( $GLOBALS['wpcc_critical_css_active'] );
+	}
 }

@@ -23,6 +23,63 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 		return $count;
 	}
 
+	private function legacy_dispatch() {
+		update_option( 'wpcc_disable_auto', 1 );
+		$id = self::factory()->post->create();
+		delete_option( 'wpcc_disable_auto' );
+		wp_schedule_single_event( time() + 60, 'wpcc_dispatch_webhook', array( $id ) );
+		delete_option( 'wpcc_cron_tracked' );
+		return $id;
+	}
+
+	public function test_upgrade_dispatches_an_existing_event_once_at_its_original_time() {
+		$id   = $this->legacy_dispatch();
+		$when = wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id ) );
+		$this->assertFalse( metadata_exists( 'post', $id, '_wpcc_state' ) );
+		$this->assertSame( 1, has_action( 'init', 'wpcc_migrate_cron' ) );
+		wpcc_migrate_cron();
+		$token = wpcc_job( $id )[1];
+		wpcc_migrate_cron();
+		$this->assertSame( $when, wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id ) ) );
+		$this->assertSame( 'scheduled', wpcc_post_snapshot( $id )['state'] );
+		$this->assertSame( 1, $this->count_scheduled_dispatches( $id ) );
+		$sent = array();
+		add_filter(
+			'pre_http_request',
+			static function ( $preempt, $args ) use ( &$sent ) {
+				$sent[] = json_decode( $args['body'], true )['request_id'];
+				return array(
+					'response' => array( 'code' => 202 ),
+					'body'     => '{"status":"queued"}',
+				);
+			},
+			10,
+			2
+		);
+		wp_unschedule_event( $when, 'wpcc_dispatch_webhook', array( $id ) );
+		do_action( 'wpcc_dispatch_webhook', $id );
+		do_action( 'wpcc_dispatch_webhook', $id );
+		$this->assertSame( array( $token ), $sent );
+		$this->assertSame( 'queued', wpcc_job( $id )[0] );
+	}
+
+	public function test_old_callbacks_cannot_claim_cancelled_or_newer_jobs() {
+		$id = $this->legacy_dispatch();
+		wpcc_migrate_cron();
+		wpcc_change_post_css( $id, 'clear', get_permalink( $id ), '' );
+		$this->assertSame( 0, $this->count_scheduled_dispatches( $id ) );
+		do_action( 'wpcc_dispatch_webhook', $id );
+		$this->assertSame( '', wpcc_job( $id )[0] );
+		wpcc_queue_post( $id );
+		$old = wpcc_pending_args( $id );
+		wpcc_queue_post( $id );
+		$current = wpcc_job( $id );
+		do_action( 'wpcc_dispatch_webhook', $id );
+		do_action_ref_array( 'wpcc_dispatch_webhook', $old );
+		$this->assertSame( $current, wpcc_job( $id ) );
+		$this->assertSame( 1, $this->count_scheduled_dispatches( $id ) );
+	}
+
 	public function test_publishing_a_post_schedules_the_webhook_dispatch() {
 		$post_id = self::factory()->post->create(
 			array(
@@ -31,7 +88,7 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 			)
 		);
 
-		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $post_id ) ) );
+		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post_id ) ) );
 		$this->assertSame( 1, $this->count_scheduled_dispatches( $post_id ) );
 	}
 
@@ -43,7 +100,7 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 			)
 		);
 
-		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $post_id ) ) );
+		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post_id ) ) );
 	}
 
 	public function test_draft_does_not_schedule_dispatch() {
@@ -53,7 +110,7 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 				'post_type'   => 'post',
 			)
 		);
-		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $post_id ) ) );
+		$this->assertSame( 0, $this->count_scheduled_dispatches( $post_id ) );
 	}
 
 	public function test_unsupported_post_type_does_not_schedule_dispatch() {
@@ -70,7 +127,7 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 		// it the same way a real publish would - not just by construction.
 		wpcc_schedule_notify( $attachment_id, get_post( $attachment_id ), false );
 
-		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $attachment_id ) ) );
+		$this->assertSame( 0, $this->count_scheduled_dispatches( $attachment_id ) );
 	}
 
 	public function test_does_not_double_schedule_an_already_scheduled_post() {
@@ -82,13 +139,13 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 1, $this->count_scheduled_dispatches( $post_id ) );
 
-		$first_run = wp_next_scheduled( 'wpcc_dispatch_webhook', array( $post_id ) );
+		$first_run = wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post_id ) );
 
 		// A second save (e.g. an unrelated meta update re-firing save_post)
 		// must not add a second, redundant dispatch.
 		wpcc_schedule_notify( $post_id, get_post( $post_id ), true );
 
-		$this->assertSame( $first_run, wp_next_scheduled( 'wpcc_dispatch_webhook', array( $post_id ) ) );
+		$this->assertSame( $first_run, wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post_id ) ) );
 		$this->assertSame( 1, $this->count_scheduled_dispatches( $post_id ) );
 	}
 
@@ -112,7 +169,7 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 		// 'revision' post type at all in this WP version.
 		wpcc_schedule_notify( $revision_id, get_post( $revision_id ), true );
 
-		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $revision_id ) ) );
+		$this->assertSame( 0, $this->count_scheduled_dispatches( $revision_id ) );
 	}
 
 	public function test_autosave_does_not_schedule_dispatch() {
@@ -131,7 +188,7 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 
 		wpcc_schedule_notify( $autosave_id, get_post( $autosave_id ), true );
 
-		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $autosave_id ) ) );
+		$this->assertSame( 0, $this->count_scheduled_dispatches( $autosave_id ) );
 	}
 
 	public function test_send_webhook_posts_expected_payload() {
@@ -151,8 +208,8 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 					'args' => $args,
 				);
 				return array(
-					'response' => array( 'code' => 200 ),
-					'body'     => '',
+					'response' => array( 'code' => 202 ),
+					'body'     => '{"status":"queued"}',
 				);
 			},
 			10,
@@ -160,12 +217,14 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 		);
 
 		// Simulates the WP-Cron-spawned request wpcc_schedule_notify() set up.
-		do_action( 'wpcc_dispatch_webhook', $post_id );
+		do_action_ref_array( 'wpcc_dispatch_webhook', wpcc_pending_args( $post_id ) );
 
 		$this->assertNotNull( $captured );
 		$this->assertSame( WPCC_GENERATOR_URL, $captured['url'] );
 		$this->assertSame( WPCC_SHARED_SECRET, $captured['args']['headers']['X-WPCC-Secret'] );
-		$this->assertFalse( $captured['args']['blocking'] );
+		$this->assertTrue( $captured['args']['blocking'] );
+		$this->assertSame( 0, $captured['args']['redirection'] );
+		$this->assertSame( 'queued', wpcc_job( $post_id )[0] );
 
 		$body = json_decode( $captured['args']['body'], true );
 		$this->assertSame( get_permalink( $post_id ), $body['url'] );
@@ -232,8 +291,8 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 		add_filter( 'page_link', $permalink, 10, 0 );
 		add_filter( 'pre_http_request', $capture, 10, 2 );
 		try {
-			do_action( 'wpcc_dispatch_webhook', $post_id );
-			do_action( 'wpcc_dispatch_webhook', $page_id );
+			do_action_ref_array( 'wpcc_dispatch_webhook', wpcc_pending_args( $post_id ) );
+			do_action_ref_array( 'wpcc_dispatch_webhook', wpcc_pending_args( $page_id ) );
 			$this->assertSame(
 				array(
 					array( home_url( '/en/article/' ), 'pl' ),
@@ -246,7 +305,8 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 			$this->assertSame( 'pl', $language );
 
 			$language = 'en';
-			do_action( 'wpcc_dispatch_webhook', $post_id );
+			wpcc_queue_post( $post_id );
+			do_action_ref_array( 'wpcc_dispatch_webhook', wpcc_pending_args( $post_id ) );
 			$this->assertSame( array( home_url( '/en/article/' ), 'en' ), $sent[2] );
 			$this->assertCount( 4, $switches );
 			$this->assertCount( 3, $sent );

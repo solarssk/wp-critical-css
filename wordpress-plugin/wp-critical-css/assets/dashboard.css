@@ -1,0 +1,180 @@
+/* The admin menu already reserves its own width, including when collapsed. */
+body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
+.wrap.wpcc {
+	margin: 0 auto;
+	--control: 30px;
+	--primary: 34px;
+	--line: #dcdcde;
+	--muted: #50575e;
+	max-width: 1600px;
+	color: #1d2327;
+	font-variant-numeric: tabular-nums;
+}
+
+.wrap.wpcc.wpcc-first-run { max-width: 960px; }
+
+.wpcc header, .wpcc-actions, .wpcc-actions > div, .wpcc header form {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.wpcc header { justify-content: space-between; gap: 10px; }
+.wpcc form { margin: 0; }
+.wpcc > header { margin-block: 18px 14px; }
+.wrap.wpcc h1, .wrap.wpcc h2 { margin: 0; padding: 0; line-height: 1.3; font-weight: 600; }
+.wrap.wpcc h1 { display: flex; align-items: center; gap: 10px; font-size: 20px; }
+.wpcc h1::before {
+	content: "";
+	flex: none;
+	width: 32px;
+	height: 32px;
+	background: url(icon.svg) center / contain no-repeat;
+}
+.wrap.wpcc h2 { font-size: 16px; }
+.wpcc-actions, .wpcc-actions > div { justify-content: flex-end; }
+.wpcc-actions nav { margin-inline-end: auto; }
+.wpcc-actions nav:empty { display: none; }
+/* Let long translations wrap. The select keeps the native arrow padding. */
+.wrap.wpcc :is(.button, select, input[type=search], input[type=text]) {
+	box-sizing: border-box;
+	font-size: 13px;
+	line-height: 1.4;
+	min-height: var(--control);
+	padding-block: 4px;
+	margin: 0;
+	max-width: 100%;
+}
+.wrap.wpcc .button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding-inline: 10px;
+	white-space: normal;
+	text-align: center;
+}
+.wrap.wpcc .button.button-primary { min-height: var(--primary); padding-inline: 14px; }
+.wrap.wpcc .wpcc-actions select { min-height: var(--primary); }
+.wpcc output, .wpcc [role="alert"] { display: block; margin-block: 16px; }
+
+.wpcc-status, .wpcc-panel, .wpcc-setup {
+	background: #fff;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	margin-block-end: 12px;
+}
+.wpcc-status { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; padding: 12px 16px; }
+.wpcc-status div { display: grid; gap: 4px; }
+.wpcc-status div + div { border-inline-start: 1px solid var(--line); padding-inline-start: 24px; }
+.wpcc-status small, .wpcc td small { font-size: 12px; color: var(--muted); }
+.wpcc-status strong { font-size: 15px; }
+.wpcc-checked { margin-inline-start: auto; }
+.wpcc-panel header, .wpcc-panel .wpcc-actions { padding: 10px 16px; }
+.wpcc-panel input[type=search] { min-width: 220px; margin: 0; }
+.wpcc-scroll { overflow-x: auto; }
+.wpcc .widefat { border: 0; box-shadow: none; }
+.wpcc .widefat th { font-weight: 600; background: #f6f7f7; border-block: 1px solid var(--line); }
+.wpcc .widefat :is(td,th) { padding: 10px 12px; vertical-align: middle; text-align: start; }
+.wpcc .widefat :is(td,th):first-child { padding-inline-start: 16px; width: 39%; }
+.wpcc .widefat :is(td,th):last-child { padding-inline-end: 16px; }
+.wpcc .widefat :is(td,th):nth-child(n+3) { text-align: end; white-space: nowrap; }
+.wpcc .widefat thead th { padding-block: 7px; }
+.wpcc .widefat td { border-block-end: 1px solid #e8eaec; }
+.wpcc .widefat label { display: inline-flex; align-items: center; gap: 10px; color: #1d2327; font-weight: 500; overflow-wrap: anywhere; }
+.wpcc .widefat input[type=checkbox] { margin: 0; flex: none; }
+.wpcc .widefat tbody tr:hover { background: #f8f9fa; }
+.wpcc .widefat tr:has(input:checked) { background: #eff8fa; }
+.wpcc-state { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.wpcc-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #939ba3; }
+.wpcc-ready::before { background: #00855f; }
+.wpcc-running::before, .wpcc-queued::before, .wpcc-scheduled::before, .wpcc-sending::before { background: #087e99; }
+.wpcc-retry::before, .wpcc-partial::before, .wpcc-overdue::before { background: #bd7300; }
+.wpcc-failed { color: #b32d2e; font-weight: 600; }
+.wpcc-failed::before { background: currentColor; }
+.wpcc td small { margin-inline-start: 4px; }
+.wpcc-caption { display: none; }
+.wpcc summary { padding: 12px 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.wpcc-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 4px 16px 16px; }
+.wpcc-options p { margin: 0; }
+.wpcc-options p + p { margin-block-start: 10px; }
+.wrap.wpcc details input[type=text] { margin-block-start: 6px; width: 100%; }
+.wpcc details .wpcc-actions { border-block-start: 1px solid var(--line); }
+
+.wpcc-setup { padding: 24px 28px 0; }
+.wrap.wpcc .wpcc-setup h2 { font-size: 18px; }
+.wpcc-setup p { color: var(--muted); line-height: 1.55; margin: 6px 0 0; overflow-wrap: anywhere; }
+.wpcc-setup ol { list-style: none; margin: 18px 0 0; counter-reset: step; }
+.wpcc-setup li { padding: 14px 0; border-block-start: 1px solid var(--line); margin: 0; counter-increment: step; display: grid; grid-template-columns: 24px 1fr; column-gap: 12px; }
+.wpcc-setup li::before { content: counter(step); grid-row: span 2; font-weight: 600; font-size: 15px; color: #06738e; }
+.wpcc-setup strong { font-size: 14px; }
+.wpcc-setup .wpcc-actions { border-block-start: 1px solid var(--line); padding-block: 14px; }
+
+@media (max-width: 960px) {
+	.wpcc-options { grid-template-columns: 1fr; gap: 16px; }
+	.wpcc .widefat, .wpcc .widefat tbody { display: block; }
+	.wpcc .widefat thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.wpcc .widefat tr { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 5px 12px; padding: 10px 14px; border-block-end: 1px solid var(--line); }
+	.wpcc .widefat tr td:nth-child(n) { display: block; min-width: 0; padding: 0; border: 0; width: auto; font-size: 12px; text-align: start; white-space: nowrap; }
+	.wpcc .widefat tr td:first-child { grid-column: 1/3; font-weight: 500; font-size: 14px; color: #1d2327; }
+	.wpcc .widefat tr td[colspan] { grid-column: 1/-1; }
+	.wpcc .widefat td:first-child label { max-width: 100%; vertical-align: middle; }
+	.wpcc .widefat td:first-child bdi { display: block; overflow: hidden; text-overflow: ellipsis; }
+	.wpcc .widefat tr td:is(:last-child,:nth-child(2)) { text-align: end; }
+	.wpcc-caption { margin-inline-end: 4px; color: var(--muted); font-size: 12px; display: inline; }
+	.wpcc-full { display: none; }
+	.wpcc .wpcc-log tr td:nth-child(2) { grid-row: 2; text-align: start; }
+	.wpcc .wpcc-log tr td:nth-child(3) { grid-row: 2; }
+	.wpcc .wpcc-log tr td:nth-child(4) { grid-area: 1 / 3; text-align: end; }
+	.wpcc .wpcc-log tr td:last-child:not([colspan]) { grid-area: 2 / 3; }
+	.wpcc-log .wpcc-more { position: relative; }
+	.wpcc-log .wpcc-more::after { position: absolute; content: ""; inset: -12px -6px; }
+	.wpcc-panel header form { flex: 1 1 280px; justify-content: flex-end; }
+	.wpcc-panel input[type=search] { min-width: 0; flex: 1 1 120px; max-width: 260px; }
+}
+@media (max-width: 782px), (pointer: coarse) {
+	.wrap.wpcc { --control: 44px; --primary: 44px; }
+	.wrap.wpcc :is(.button, select) { font-size: 14px; }
+	.wrap.wpcc :is(input[type=search], input[type=text]) { font-size: 16px; }
+	.wpcc summary { min-height: 44px; box-sizing: border-box; }
+}
+@media (max-width: 782px) {
+	body.settings_page_wpcc #wpcontent { padding-inline: 12px; }
+}
+@media (max-width: 680px) {
+	.wpcc > header { margin-block: 12px; gap: 8px; }
+	.wpcc > header form { margin-inline-start: auto; }
+	.wpcc-status { display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 16px; }
+	.wpcc-status div:first-child, .wpcc-checked { grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between; margin: 0; }
+	.wpcc-status div + div { border: 0; padding: 0; }
+	.wpcc-status div:nth-child(3) { text-align: end; }
+	.wpcc-panel header, .wpcc-panel .wpcc-actions, .wpcc summary { padding: 12px 16px; }
+	.wpcc-setup { padding: 20px 16px 0; }
+	.wpcc-setup li { column-gap: 4px; }
+}
+
+.wpcc-tabs { display: flex; gap: 24px; margin-block: 0 14px; border-block-end: 1px solid var(--line); }
+.wpcc-tabs a { padding-block: 8px; color: var(--muted); font-weight: 500; text-decoration: none; border-block-end: 2px solid transparent; }
+.wpcc-tabs a:hover, .wpcc-tabs [aria-current=page] { color: #06738e; border-color: currentColor; }
+.wpcc-log td { overflow-wrap: anywhere; }
+.wpcc-log .wpcc-more { font-size: 13px; }
+.wpcc-log dialog { box-sizing: border-box; width: min(420px, 92vw); border: 1px solid var(--line); border-radius: 6px; padding: 20px; text-align: start; white-space: normal; color: inherit; }
+.wpcc-log dialog::backdrop { background: rgb(29 35 39 / 38%); }
+.wpcc-log dialog .wpcc-actions { padding: 14px 0 0; border-block-start: 1px solid var(--line); }
+.wpcc-log > .wpcc-actions { color: var(--muted); font-size: 12px; justify-content: space-between; }
+@media (max-width: 782px), (pointer: coarse) {
+	.wpcc-tabs a { padding-block: 12px; }
+}
+@media (max-width: 680px) {
+	.wpcc-totals { grid-template-columns: repeat(3, 1fr); }
+	.wpcc-totals div:nth-child(3) { text-align: center; }
+	.wpcc-totals div:last-child { text-align: end; }
+	.wpcc-log header input[type=search] { flex-basis: 100%; max-width: none; }
+	.wpcc-log header select { flex: 1; }
+}
+@media (min-width: 961px) {
+	.wpcc .widefat tr td:nth-child(2) { white-space: nowrap; }
+	.wpcc .widefat td:first-child label { max-width: 100%; }
+	.wpcc .widefat td:first-child bdi { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(32vw, 550px, 100vw - 830px); }
+}
+.wpcc .widefat td:nth-child(2) a { margin-inline-start: 5px; }

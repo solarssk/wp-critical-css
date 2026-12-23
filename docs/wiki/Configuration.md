@@ -46,6 +46,7 @@ Define these in `wp-config.php`, above the line that says to stop editing. Only 
 | Method | Path | Served by | What it does |
 |---|---|---|---|
 | `GET` | `/health` | service | Liveness and queue state: `status`, `queueLength`, `queueFull`, `processing`. No secret needed, it carries nothing sensitive. |
+| `POST` | `/status` | service | Authenticated connection check. Send `X-WPCC-Secret` to read queue length, capacity and processing state without starting work. |
 | `POST` | `/generate` | service | Queue one URL for rendering. Body `{"url": "..."}`, header `X-WPCC-Secret`. Answers `202` (`queued` or `already queued`), `400` (URL missing or not on `ALLOWED_HOSTNAME`), `403` (wrong secret) or `503` (queue full, retry after 30 seconds). |
 | `POST` | `/sweep` | service | Start a sitemap sweep now. Header `X-WPCC-Secret`. Answers `202` immediately and works in the background; `403` for a wrong secret. |
 | `POST` | `/wp-json/wpcc/v1/critical-css` | WordPress plugin | Where the service delivers CSS. Authenticated by the shared secret, size-capped and rate-limited. Anyone on the internet can reach it like any WordPress REST route, so see [Security Overview](Security-Overview). |

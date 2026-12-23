@@ -69,6 +69,11 @@ for (const url of ['http://127.0.0.1:18081/ready', 'http://127.0.0.1:3939/health
   }
   console.log('Ready:', url);
 }
+const endpoint = 'http://127.0.0.1:3939/status';
+assert.equal((await fetch(endpoint, { method: 'POST' })).status, 403);
+const status = await fetch(endpoint, { method: 'POST', headers: { 'X-WPCC-Secret': 'ci-e2e-test' } });
+assert.equal(status.status, 200);
+assert.equal((await status.json()).queueLength, 0);
 const response = await fetch('http://127.0.0.1:3939/generate', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', 'X-WPCC-Secret': 'ci-e2e-test' },
