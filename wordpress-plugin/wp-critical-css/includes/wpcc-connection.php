@@ -107,6 +107,21 @@ function wpcc_connection_notice() {
 	}
 }
 
+function wpcc_connection_intro( $stored, $url ) {
+	?>
+	<h2><?php esc_html_e( 'Generator connection', 'wp-critical-css' ); ?></h2>
+	<?php if ( $stored && ! $url ) : ?>
+		<p role="alert"><?php esc_html_e( 'Saved credentials cannot be read. Enter them again or remove the saved connection.', 'wp-critical-css' ); ?></p>
+	<?php elseif ( ! $stored && wpcc_configured() ) : ?>
+		<p><?php esc_html_e( 'Using wp-config.php. Saving here overrides both the URL and the shared secret for this site.', 'wp-critical-css' ); ?></p>
+	<?php elseif ( $stored ) : ?>
+		<p><?php esc_html_e( 'Shared secret saved in WordPress. Test a new connection to change the URL or secret.', 'wp-critical-css' ); ?></p>
+	<?php else : ?>
+		<p><?php esc_html_e( 'Start the generator first. WordPress tests the connection before saving any changes.', 'wp-critical-css' ); ?></p>
+	<?php endif; ?>
+	<?php
+}
+
 function wpcc_connection_form() {
 	if ( ! wpcc_can_connect() ) {
 		echo '<p>' . esc_html__( 'Ask the network administrator to connect the generator.', 'wp-critical-css' ) . '</p>';
@@ -116,16 +131,7 @@ function wpcc_connection_form() {
 	$url    = wpcc_connection()[0];
 	?>
 	<section class="wpcc-setup wpcc-connect">
-		<h2><?php esc_html_e( 'Generator connection', 'wp-critical-css' ); ?></h2>
-		<?php if ( $stored && ! $url ) : ?>
-			<p role="alert"><?php esc_html_e( 'Saved credentials cannot be read. Enter them again or remove the saved connection.', 'wp-critical-css' ); ?></p>
-		<?php elseif ( ! $stored && wpcc_configured() ) : ?>
-			<p><?php esc_html_e( 'Using wp-config.php. Saving here overrides both the URL and the shared secret for this site.', 'wp-critical-css' ); ?></p>
-		<?php elseif ( $stored ) : ?>
-			<p><?php esc_html_e( 'Shared secret saved in WordPress. Test a new connection to change the URL or secret.', 'wp-critical-css' ); ?></p>
-		<?php else : ?>
-			<p><?php esc_html_e( 'Start the generator first. WordPress tests the connection before saving any changes.', 'wp-critical-css' ); ?></p>
-		<?php endif; ?>
+		<?php wpcc_connection_intro( $stored, $url ); ?>
 		<?php if ( wpcc_configured() ) : ?>
 			<p><code dir="ltr"><?php echo esc_html( wpcc_valid_endpoint( $url ) ? $url : __( 'Custom endpoint', 'wp-critical-css' ) ); ?></code></p>
 			<details class="wpcc-edit">

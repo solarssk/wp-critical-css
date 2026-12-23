@@ -74,9 +74,9 @@ function wpcc_setting( $key, $label, $hint ) {
 			<p id="hint-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $hint ); ?></p>
 		</div>
 		<?php if ( 'handles' === $key ) : ?>
-			<input id="wpcc-handles" type="text" name="wpcc_handles" aria-describedby="hint-handles" dir="ltr" placeholder="theme, forms" value="<?php echo esc_attr( implode( ', ', (array) get_option( 'wpcc_blocking_handles', array() ) ) ); ?>">
+			<input id="wpcc-handles" aria-label="<?php echo esc_attr( $label ); ?>" type="text" name="wpcc_handles" aria-describedby="hint-handles" dir="ltr" placeholder="theme, forms" value="<?php echo esc_attr( implode( ', ', (array) get_option( 'wpcc_blocking_handles', array() ) ) ); ?>">
 		<?php elseif ( 0 === strpos( $key, 'disable_' ) ) : ?>
-			<input class="wpcc-switch" type="checkbox" role="switch" id="wpcc-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" aria-describedby="hint-<?php echo esc_attr( $key ); ?>" <?php checked( get_option( 'wpcc_' . $key ), 1 ); ?>>
+			<input class="wpcc-switch" type="checkbox" id="wpcc-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" aria-describedby="hint-<?php echo esc_attr( $key ); ?>" <?php checked( get_option( 'wpcc_' . $key ), 1 ); ?>>
 		<?php else : ?>
 			<select id="wpcc-<?php echo esc_attr( $key ); ?>" name="wpcc_<?php echo esc_attr( $key ); ?>" aria-describedby="hint-<?php echo esc_attr( $key ); ?>">
 				<?php foreach ( wpcc_choices( $key ) as $value => $text ) : ?>
