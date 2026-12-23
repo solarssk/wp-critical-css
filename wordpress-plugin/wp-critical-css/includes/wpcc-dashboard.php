@@ -440,14 +440,15 @@ function wpcc_dashboard_rows( $items, $selected ) {
 				<?php if ( in_array( $row['state'], array( 'failed', 'retry' ), true ) ) : ?>
 					<?php $code = (int) get_post_meta( $item->ID, '_wpcc_http_code', true ); ?>
 					<?php if ( $code ) : ?>
-						<small><bdi>HTTP <?php echo esc_html( $code ); ?></bdi></small>
+						<small class="wpcc-full"><bdi>HTTP <?php echo esc_html( $code ); ?></bdi></small>
 					<?php endif; ?>
 					<a href="<?php echo esc_url( add_query_arg( 's', '%23' . $item->ID, add_query_arg( 'tab', 'activity', wpcc_admin_url() ) ) ); ?>"><?php esc_html_e( 'Details', 'wp-critical-css' ); ?></a>
 				<?php endif; ?>
 			</td>
 			<td><span class="wpcc-caption"><?php esc_html_e( 'Mobile', 'wp-critical-css' ); ?></span><bdi dir="ltr"><?php echo esc_html( $row['mobile'] ? size_format( $row['mobile'], 1 ) : '—' ); ?></bdi></td>
 			<td><span class="wpcc-caption"><?php esc_html_e( 'Desktop', 'wp-critical-css' ); ?></span><bdi dir="ltr"><?php echo esc_html( $row['desktop'] ? size_format( $row['desktop'], 1 ) : '—' ); ?></bdi></td>
-			<td><span class="wpcc-caption"><?php esc_html_e( 'Generated', 'wp-critical-css' ); ?></span><bdi dir="ltr"><?php echo esc_html( $row['stamp'] ? wp_date( 'Y-m-d H:i', $row['stamp'] ) : '—' ); ?></bdi></td>
+			<td><bdi class="wpcc-full" dir="ltr"><?php echo esc_html( $row['stamp'] ? wp_date( 'Y-m-d H:i', $row['stamp'] ) : '—' ); ?></bdi>
+				<span class="wpcc-caption"><?php echo esc_html( $row['stamp'] ? wp_date( 'M j, H:i', $row['stamp'] ) : '—' ); ?></span></td>
 		</tr>
 		<?php
 	}

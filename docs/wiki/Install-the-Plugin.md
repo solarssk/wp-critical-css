@@ -67,7 +67,7 @@ The settings let you pause save-triggered generation, keep stylesheets blocking 
 
 ## Activity log
 
-Open **Settings → Critical CSS → Activity log** as an administrator. Filter by event and page title or #ID. Expand a reason code for guidance. Retry submits a fresh job for the current published page. A previous failure remains in the history. Check the latest event before retrying.
+Open **Settings → Critical CSS → Activity log** as an administrator. Filter by event and page title or #ID. Choose **Details** for guidance and retry options. Retry submits a fresh job for the current published page. A previous failure remains in the history. Check the latest event before retrying.
 
 The success rate counts complete deliveries divided by complete, partial and failed outcomes over the past 24 hours. Intermediate retries are excluded. History covers at most 500 events over seven days. The label changes when the cap cuts the 24-hour window short. WordPress hides expired events immediately and removes them on writes and via WP-Cron. It stores IDs, timestamps, event types, predefined reasons or HTTP codes and render durations. Page titles come from WordPress when you open the log.
 

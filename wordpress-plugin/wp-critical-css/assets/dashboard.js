@@ -2,9 +2,14 @@
 (() => {
 	const root = document.querySelector('.wrap.wpcc');
 	if (!root?.querySelector('tbody')) return;
+	root.addEventListener('click', event => {
+		const trigger = event.target.closest('.wpcc-more');
+		if (trigger) document.getElementById(trigger.getAttribute('aria-controls')).showModal();
+		if (event.target.matches('dialog button[type=button]')) event.target.closest('dialog').close();
+	});
 	const busy = '.wpcc-running, .wpcc-queued, .wpcc-scheduled, .wpcc-sending, .wpcc-retry';
 	const log = root.querySelector('.wpcc-log');
-	const pause = () => document.hidden || root.querySelector('tbody :checked, tbody details[open], tbody :focus-within');
+	const pause = () => document.hidden || root.querySelector('tbody :checked, dialog[open], tbody :focus-within');
 	async function refresh() {
 		if (pause() || (!log && !root.querySelector(busy))) return;
 		const response = await fetch(location.href, { cache: 'no-store', mode: 'same-origin', redirect: 'error' });

@@ -106,46 +106,71 @@ function wpcc_activity_row( $event ) {
 	$state    = $event['state'];
 	$reason   = $event['reason'];
 	$duration = $event['duration'];
-	$title    = $id ? get_the_title( $id ) : __( 'Site home / unresolved URL', 'wp-critical-css' );
+	$title    = wpcc_event_title( $id );
 	?>
 	<tr>
 		<td><bdi><?php echo esc_html( $title ? $title : '#' . $id ); ?></bdi></td>
 		<td>
 			<span class="wpcc-state wpcc-<?php echo esc_attr( $state ); ?>"><?php echo esc_html( wpcc_state_labels()[ $state ] ); ?></span>
 			<?php if ( $reason ) : ?>
-				<details><summary><?php echo esc_html( $reason ); ?></summary>
-					<?php echo esc_html( wpcc_reasons()[ $reason ] ?? __( 'The generator did not accept the request. Check the connection and queue.', 'wp-critical-css' ) ); ?>
-				</details>
+				<small class="wpcc-full"><?php echo esc_html( $reason ); ?></small>
 			<?php endif; ?>
 		</td>
-		<td><span class="wpcc-caption"><?php esc_html_e( 'Render', 'wp-critical-css' ); ?></span><?php echo $duration ? esc_html( number_format_i18n( $duration / 1000, 2 ) . ' s' ) : '—'; ?></td>
+		<td><?php echo $duration ? esc_html( number_format_i18n( $duration / 1000, 2 ) . ' s' ) : '—'; ?></td>
 		<td><bdi><?php echo esc_html( wp_date( 'M j, H:i:s', $event['time'] ) ); ?></bdi></td>
 		<td>
-			<?php if ( $id && in_array( $state, array( 'failed', 'partial' ), true ) && wpcc_receiver_post_is_eligible( $id ) && ! get_post_meta( $id, '_wpcc_excluded', true ) ) : ?>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-					<?php wpcc_form_fields(); ?>
-					<input type="hidden" name="items[]" value="<?php echo esc_attr( $id ); ?>">
-					<button class="button" name="operation" value="generate"><?php esc_html_e( 'Retry', 'wp-critical-css' ); ?></button>
-				</form>
+			<?php if ( $reason || 'partial' === $state ) : ?>
+				<?php wpcc_event_details( $event, $title ); ?>
 			<?php endif; ?>
 		</td>
 	</tr>
 	<?php
 }
 
+function wpcc_event_details( $event, $title ) {
+	$id     = $event['id'];
+	$key    = wp_unique_id( 'wpcc-detail-' );
+	$reason = $event['reason'];
+	$help   = wpcc_reasons()[ $reason ] ?? __( 'The generator did not accept the request. Check the connection and queue.', 'wp-critical-css' );
+	if ( 'partial' === $event['state'] ) {
+		$help = __( 'One viewport is missing CSS. Full stylesheets remain blocking.', 'wp-critical-css' );
+	}
+	?>
+	<button type="button" class="button-link wpcc-more" aria-haspopup="dialog" aria-controls="<?php echo esc_attr( $key ); ?>"><?php esc_html_e( 'Details', 'wp-critical-css' ); ?></button>
+	<dialog id="<?php echo esc_attr( $key ); ?>" aria-labelledby="<?php echo esc_attr( $key . '-title' ); ?>">
+		<h2 id="<?php echo esc_attr( $key . '-title' ); ?>"><bdi><?php echo esc_html( $title ? $title : '#' . $id ); ?></bdi></h2>
+		<p><strong><?php echo esc_html( $reason ? $reason : wpcc_state_labels()[ $event['state'] ] ); ?></strong> · <?php echo esc_html( wp_date( 'M j, H:i:s', $event['time'] ) ); ?></p>
+		<p><?php echo esc_html( $help ); ?></p>
+		<form class="wpcc-actions" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<button class="button" type="button" autofocus><?php esc_html_e( 'Close', 'wp-critical-css' ); ?></button>
+			<?php if ( $id && 'retry' !== $event['state'] && wpcc_receiver_post_is_eligible( $id ) && ! get_post_meta( $id, '_wpcc_excluded', true ) ) : ?>
+				<?php wpcc_form_fields(); ?>
+				<input type="hidden" name="items[]" value="<?php echo esc_attr( $id ); ?>">
+				<button class="button button-primary" name="operation" value="generate"><?php esc_html_e( 'Retry', 'wp-critical-css' ); ?></button>
+			<?php endif; ?>
+		</form>
+	</dialog>
+	<?php
+}
+
+function wpcc_event_title( $id ) {
+	return $id ? get_the_title( $id ) : __( 'Site home / unresolved URL', 'wp-critical-css' );
+}
+
 function wpcc_filter_events( $events, $filter, $search ) {
 	$names = array();
 	$rows  = array();
+	$by_id = '#' === substr( $search, 0, 1 );
 	foreach ( $events as $event ) {
 		$id = $event['id'];
 		if ( $filter && $filter !== $event['state'] ) {
 			continue;
 		}
-		if ( $search && '#' === $search[0] && '#' . $id !== $search ) {
+		if ( $by_id && '#' . $id !== $search ) {
 			continue;
 		}
-		if ( $search && '#' !== $search[0] ) {
-			$names[ $id ] = $names[ $id ] ?? ( $id ? get_the_title( $id ) : '' );
+		if ( $search && ! $by_id ) {
+			$names[ $id ] = $names[ $id ] ?? wpcc_event_title( $id );
 			if ( false === stripos( $names[ $id ], $search ) ) {
 				continue;
 			}
