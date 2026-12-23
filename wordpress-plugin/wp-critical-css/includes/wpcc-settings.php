@@ -116,8 +116,8 @@ function wpcc_settings_panel( $done ) {
 			wpcc_setting( 'handles', __( 'Blocking exceptions', 'wp-critical-css' ), __( 'When deferring styles, keep these WordPress handles blocking. Separate up to 100 names with commas.', 'wp-critical-css' ) );
 			wpcc_setting( 'disable_purge', __( 'Disable WP Rocket cache clearing', 'wp-critical-css' ), __( 'Enable this if another tool clears the cache after delivery and rule changes.', 'wp-critical-css' ) );
 			?>
-			<footer class="wpcc-actions"><button class="button button-primary" name="operation" value="settings"><?php esc_html_e( 'Save settings', 'wp-critical-css' ); ?></button></footer>
 		</section>
+		<footer class="wpcc-actions"><button class="button button-primary" name="operation" value="settings"><?php esc_html_e( 'Save settings', 'wp-critical-css' ); ?></button></footer>
 	</form>
 	<?php
 }

@@ -209,6 +209,61 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertGreaterThanOrEqual( $start + 30, wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $ids[10] ) ) );
 	}
 
+	public function test_wpml_group_lists_the_original_before_published_translations() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$source = self::factory()->post->create( array( 'post_title' => 'Source title' ) );
+		$other  = self::factory()->post->create( array( 'post_title' => 'Translated title' ) );
+		$draft  = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		add_filter(
+			'wpml_active_languages',
+			static function () {
+				return array( 'pl' => array( 'country_flag_url' => 'https://example.org/pl.svg' ) );
+			}
+		);
+		add_filter(
+			'wpml_element_language_code',
+			static function () {
+				return 'pl';
+			}
+		);
+		add_filter(
+			'wpml_element_trid',
+			static function () {
+				return 77;
+			}
+		);
+		add_filter(
+			'wpml_get_element_translations',
+			static function () use ( $source, $other, $draft ) {
+				$members = array();
+				foreach ( array( $other, $draft, $source ) as $id ) {
+					$members[] = (object) array(
+						'element_id'  => $id,
+						'original'    => $source === $id,
+						'post_status' => get_post_status( $id ),
+					);
+				}
+				return $members;
+			}
+		);
+		ob_start();
+		wpcc_dashboard();
+		$list = ob_get_clean();
+		$this->assertStringContainsString( 'wpcc_group=' . $other, $list );
+		$this->assertStringContainsString( 'pl.svg', $list );
+		$_GET['wpcc_group'] = $other;
+		$this->assertSame( array( $source, $other ), wpcc_translation_ids() );
+		ob_start();
+		wpcc_dashboard();
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'Back to posts and pages', $html );
+		$this->assertSame( 2, substr_count( $html, 'name="items[]"' ) );
+		$this->assertLessThan( strpos( $html, 'Translated title' ), strpos( $html, 'Source title' ) );
+		$_GET['wpcc_group'] = $draft;
+		$this->assertSame( array(), wpcc_translation_ids() );
+		unset( $_GET['wpcc_group'] );
+	}
+
 	public function test_pagination_keeps_search_on_the_settings_screen() {
 		ob_start();
 		wpcc_pagination( 2, 57, add_query_arg( 's', 'news', wpcc_admin_url() ) );
