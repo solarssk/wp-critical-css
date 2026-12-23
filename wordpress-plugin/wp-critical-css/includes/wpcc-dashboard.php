@@ -13,14 +13,14 @@ function wpcc_register_dashboard() {
 }
 
 function wpcc_dashboard_assets() {
-	wp_enqueue_style( 'wpcc-dashboard', plugins_url( '../assets/dashboard.css', __FILE__ ), array(), '0.3.0' );
+	wp_enqueue_style( 'wpcc-dashboard', plugins_url( 'assets/dashboard.css', dirname( __DIR__ ) . '/wp-critical-css.php' ), array(), '0.3.0' );
 }
 
 add_action( 'admin_menu', 'wpcc_register_dashboard' );
 
 function wpcc_probe() {
 	$response = wpcc_generator_request();
-	$data     = json_decode( wp_remote_retrieve_body( $response ), true );
+	$data     = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 	$code     = (int) wp_remote_retrieve_response_code( $response );
 	$valid    = 200 === $code && 'ok' === ( $data['status'] ?? '' )
 		&& is_int( $data['queueLength'] ?? null ) && is_int( $data['capacity'] ?? null )
@@ -72,7 +72,7 @@ function wpcc_health_ajax() {
 }
 
 add_filter( 'site_status_tests', 'wpcc_health_checks' );
-add_action( 'wp_ajax_health-check-wpcc_generator', 'wpcc_health_ajax' );
+add_action( 'wp_ajax_health-check-wpcc-generator', 'wpcc_health_ajax' );
 
 function wpcc_post_snapshot( $post_id ) {
 	$prefix  = wpcc_front_page_option_prefix( wpcc_webhook_permalink( $post_id ) );
@@ -167,6 +167,7 @@ function wpcc_handle_actions() {
 	$done      = 0;
 	if ( 'probe' === $operation ) {
 		wpcc_probe();
+		$done = null;
 	} elseif ( 'settings' === $operation ) {
 		foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto' ) as $key ) {
 			update_option( 'wpcc_' . $key, (int) isset( $_POST[ $key ] ) );
@@ -177,7 +178,7 @@ function wpcc_handle_actions() {
 			$done += (int) wpcc_apply_action( $post_id, $operation );
 		}
 	}
-	wp_safe_redirect( add_query_arg( 'wpcc_done', $done, wpcc_admin_url() ) );
+	wp_safe_redirect( null === $done ? wpcc_admin_url() : add_query_arg( 'wpcc_done', $done, wpcc_admin_url() ) );
 	exit;
 }
 
@@ -217,7 +218,7 @@ function wpcc_dashboard() {
 	$selected = isset( $_GET['wpcc_post'] ) ? absint( $_GET['wpcc_post'] ) : 0;
 	$done     = isset( $_GET['wpcc_done'] ) ? absint( $_GET['wpcc_done'] ) : null;
 	// phpcs:enable WordPress.Security.NonceVerification.Recommended
-	$list = new WP_Query(
+	$list     = new WP_Query(
 		array(
 			'post_type'      => array( 'post', 'page' ),
 			'post_status'    => 'publish',
@@ -228,6 +229,7 @@ function wpcc_dashboard() {
 			's'              => $search,
 		)
 	);
+	$page_url = add_query_arg( 's', rawurlencode( $search ), wpcc_admin_url() );
 	$probe    = get_transient( 'wpcc_probe' );
 	$last     = (int) get_option( 'wpcc_last_delivery' );
 	$endpoint = admin_url( 'admin-post.php' );
@@ -245,7 +247,9 @@ function wpcc_dashboard() {
 				<button class="button" name="operation" value="probe"><?php esc_html_e( 'Check connection', 'wp-critical-css' ); ?></button>
 			</form>
 		</header>
-		<?php if ( null !== $done && $done ) : ?>
+		<?php if ( 0 === $done ) : ?>
+			<p role="alert"><?php esc_html_e( 'No changes applied. Check the selection, exclusions and generator configuration.', 'wp-critical-css' ); ?></p>
+		<?php elseif ( null !== $done ) : ?>
 			<p role="status"><?php echo esc_html__( 'Actions completed', 'wp-critical-css' ) . ' · ' . esc_html( $done ); ?></p>
 		<?php endif; ?>
 		<section class="wpcc-cards">
@@ -311,12 +315,14 @@ function wpcc_dashboard() {
 						</select>
 						<button class="button button-primary"><?php esc_html_e( 'Apply to selection', 'wp-critical-css' ); ?></button>
 					</div>
-					<nav><?php echo wp_kses_post( paginate_links(
-						array(
-							'total'   => $list->max_num_pages,
-							'current' => $page_num,
-						)
-					) ); ?></nav>
+					<nav>
+						<?php if ( $page_num > 1 ) : ?>
+							<a class="button" href="<?php echo esc_url( add_query_arg( 'paged', $page_num - 1, $page_url ) ); ?>"><?php esc_html_e( 'Previous', 'wp-critical-css' ); ?></a>
+						<?php endif; ?>
+						<?php if ( $page_num < $list->max_num_pages ) : ?>
+							<a class="button" href="<?php echo esc_url( add_query_arg( 'paged', $page_num + 1, $page_url ) ); ?>"><?php esc_html_e( 'Next', 'wp-critical-css' ); ?></a>
+						<?php endif; ?>
+					</nav>
 				</header>
 			</form>
 		</section>

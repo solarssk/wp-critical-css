@@ -69,4 +69,75 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertFalse( wpcc_probe()['ok'] );
 		$this->assertSame( 'recommended', wpcc_health_result()['status'] );
 	}
+
+	public function test_editor_and_dashboard_require_admin_access() {
+		$id = self::factory()->post->create();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		ob_start();
+		wpcc_editor_box( get_post( $id ) );
+		wpcc_dashboard();
+		$this->assertSame( '', ob_get_clean() );
+		$this->assertFalse( wpcc_apply_action( $id, 'clear' ) );
+		$this->assertNotFalse( has_action( 'wp_ajax_health-check-wpcc-generator', 'wpcc_health_ajax' ) );
+	}
+
+	public function test_editor_assets_and_document_save() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id       = self::factory()->post->create();
+		$document = new class( $id ) {
+			private $id;
+
+			public function __construct( $id ) {
+				$this->id = $id;
+			}
+
+			public function get_main_id() {
+				return $this->id;
+			}
+		};
+		wpcc_apply_action( $id, 'clear' );
+		update_option( 'wpcc_disable_auto', 1 );
+		wpcc_elementor_saved( $document );
+		$this->assertSame( 'missing', wpcc_post_snapshot( $id )['state'] );
+		update_option( 'wpcc_disable_auto', 0 );
+		wpcc_elementor_saved( $document );
+		$this->assertSame( 'scheduled', wpcc_post_snapshot( $id )['state'] );
+		update_post_meta( $id, '_wpcc_requested', time() - 7200 );
+		$this->assertSame( 'overdue', wpcc_post_snapshot( $id )['state'] );
+		wpcc_dashboard_assets();
+		$this->assertTrue( wp_style_is( 'wpcc-dashboard' ) );
+		wp_dequeue_style( 'wpcc-dashboard' );
+	}
+
+	public function test_static_home_snapshot_and_clear() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $id );
+		wpcc_receiver_store_front_page_css( 'a{}', 'b{}' );
+		$this->assertSame( 'ready', wpcc_post_snapshot( $id )['state'] );
+		$this->assertTrue( wpcc_apply_action( $id, 'clear' ) );
+		$this->assertSame( 'missing', wpcc_post_snapshot( $id )['state'] );
+		$this->assertFalse( get_option( 'wpcc_front_page_css_mobile' ) );
+	}
+
+	public function test_excluded_post_keeps_styles_blocking_and_skips_dispatch() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id = self::factory()->post->create();
+		wpcc_receiver_store_css( $id, 'a{}', 'b{}' );
+		wpcc_apply_action( $id, 'exclude' );
+		$this->go_to( get_permalink( $id ) );
+		ob_start();
+		wpcc_inline_critical_css();
+		$this->assertSame( '', ob_get_clean() );
+		wpcc_send_webhook( $id );
+		$this->assertSame( '', get_post_meta( $id, '_wpcc_state', true ) );
+		wpcc_apply_action( $id, 'include' );
+		wpcc_delivery_complete( $id, 'a{}', '' );
+		ob_start();
+		wpcc_inline_critical_css();
+		ob_end_clean();
+		$this->assertFalse( $GLOBALS['wpcc_critical_css_active'] );
+		unset( $GLOBALS['wpcc_critical_css_active'] );
+	}
 }

@@ -139,7 +139,7 @@ function wpcc_send_webhook( $post_id, $attempt = 0 ) {
 	update_post_meta( $post_id, '_wpcc_state', 'sending' );
 	$response = wpcc_generator_request( array( 'url' => $permalink ) );
 	$code     = (int) wp_remote_retrieve_response_code( $response );
-	$data     = json_decode( wp_remote_retrieve_body( $response ), true );
+	$data     = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 	if ( 'sending' !== get_post_meta( $post_id, '_wpcc_state', true ) ) {
 		return;
 	}
