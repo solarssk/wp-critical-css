@@ -57,6 +57,11 @@
 
 Open **Settings → Critical CSS** to check the generator, review delivery status and regenerate selected pages. See the [dashboard guide](docs/wiki/Install-the-Plugin.md#dashboard).
 
+![Critical CSS dashboard with sample post statuses in WordPress 7.2](docs/images/panel1320.webp)
+
+[First setup](docs/images/setup1320.webp) · [Mobile setup](docs/images/setup390.webp) · [Mobile dashboard](docs/images/panel390.webp)
+
+
 No account, no per-page limits, no third-party service touching your site's HTML.
 
 When both viewport outputs contain sufficiently large identical rule groups, the companion service can send an optional order-preserving shared-rule plan. The plugin retains both original CSS strings and uses the original media conditions, with automatic fallback for incompatible or stale plans.

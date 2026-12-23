@@ -7,6 +7,13 @@ function wpcc_admin_url() {
 	return admin_url( 'options-general.php?page=wpcc' );
 }
 
+function wpcc_settings_link( $links ) {
+	if ( current_user_can( 'manage_options' ) ) {
+		array_unshift( $links, '<a href="' . esc_url( wpcc_admin_url() ) . '">' . esc_html__( 'Settings', 'wp-critical-css' ) . '</a>' );
+	}
+	return $links;
+}
+
 function wpcc_register_dashboard() {
 	$hook = add_options_page( 'Critical CSS', 'Critical CSS', 'manage_options', 'wpcc', 'wpcc_dashboard' );
 	add_action( 'load-' . $hook, 'wpcc_dashboard_assets' );
@@ -222,8 +229,31 @@ function wpcc_register_editor_box() {
 
 add_action( 'add_meta_boxes', 'wpcc_register_editor_box' );
 
+function wpcc_setup_guide() {
+	?>
+	<section class="wpcc-setup">
+		<div class="wpcc-mark" aria-hidden="true"><span class="dashicons dashicons-editor-code"></span></div>
+		<h2><?php esc_html_e( 'Connect your generator', 'wp-critical-css' ); ?></h2>
+		<p><?php esc_html_e( 'Your site keeps its regular styles while you set up Critical CSS.', 'wp-critical-css' ); ?></p>
+		<ol>
+			<li><strong><?php esc_html_e( 'Start the service', 'wp-critical-css' ); ?></strong><p><?php esc_html_e( 'Run the generator container on a network that WordPress can reach.', 'wp-critical-css' ); ?></p></li>
+			<li><strong><?php esc_html_e( 'Configure WordPress', 'wp-critical-css' ); ?></strong><p><?php esc_html_e( 'Set WPCC_SHARED_SECRET in wp-config.php to match the service secret.', 'wp-critical-css' ); ?></p></li>
+			<li><strong><?php esc_html_e( 'Test a page', 'wp-critical-css' ); ?></strong><p><?php esc_html_e( 'Reload this screen, check the connection and regenerate one published page.', 'wp-critical-css' ); ?></p></li>
+		</ol>
+		<a class="button button-primary" href="https://github.com/solarssk/wp-critical-css/wiki/Getting-Started"><?php esc_html_e( 'Open setup guide', 'wp-critical-css' ); ?></a>
+		<a class="button" href="<?php echo esc_url( wpcc_admin_url() ); ?>"><?php esc_html_e( 'Reload', 'wp-critical-css' ); ?></a>
+	</section>
+	<?php
+}
+
 function wpcc_dashboard() {
 	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET ) {
+		echo '<div class="wrap wpcc"><h1>Critical CSS</h1><hr class="wp-header-end">';
+		wpcc_setup_guide();
+		echo '</div>';
 		return;
 	}
 	// Read-only table filters. All writes go through the nonce-protected admin-post handler.
@@ -262,6 +292,7 @@ function wpcc_dashboard() {
 				<button class="button" name="operation" value="probe"><?php esc_html_e( 'Check connection', 'wp-critical-css' ); ?></button>
 			</form>
 		</header>
+		<hr class="wp-header-end">
 		<?php if ( 0 === $done ) : ?>
 			<p role="alert"><?php esc_html_e( 'No changes applied. Check the selection, exclusions and generator configuration.', 'wp-critical-css' ); ?></p>
 		<?php elseif ( null !== $done ) : ?>
@@ -279,7 +310,7 @@ function wpcc_dashboard() {
 			<header><h2><?php esc_html_e( 'Posts and pages', 'wp-critical-css' ); ?> · <?php echo esc_html( number_format_i18n( $list->found_posts ) ); ?></h2>
 				<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
 					<input type="hidden" name="page" value="wpcc">
-					<input type="search" name="s" aria-label="<?php esc_attr_e( 'Search posts', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
+					<input type="search" name="s" aria-label="<?php esc_attr_e( 'Search posts', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Search posts and pages', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
 					<button class="button"><?php esc_html_e( 'Search', 'wp-critical-css' ); ?></button>
 				</form>
 			</header>
@@ -295,6 +326,9 @@ function wpcc_dashboard() {
 						<th><?php esc_html_e( 'Generated', 'wp-critical-css' ); ?></th>
 					</tr></thead>
 					<tbody>
+					<?php if ( ! $list->posts ) : ?>
+						<tr><td colspan="5"><?php esc_html_e( 'No published posts or pages found.', 'wp-critical-css' ); ?></td></tr>
+					<?php endif; ?>
 					<?php foreach ( $list->posts as $item ) : ?>
 						<?php
 						$row  = wpcc_post_snapshot( $item->ID );
@@ -317,9 +351,9 @@ function wpcc_dashboard() {
 									<small><?php echo $code ? 'HTTP ' . esc_html( $code ) : esc_html__( 'No response', 'wp-critical-css' ); ?></small>
 								<?php endif; ?>
 							</td>
-							<td><?php echo esc_html( size_format( $row['mobile'], 1 ) ); ?></td>
-							<td><?php echo esc_html( size_format( $row['desktop'], 1 ) ); ?></td>
-							<td><?php echo esc_html( $row['stamp'] ? wp_date( 'Y-m-d H:i', $row['stamp'] ) : '—' ); ?></td>
+							<td><span class="wpcc-caption"><?php esc_html_e( 'Mobile', 'wp-critical-css' ); ?></span><?php echo esc_html( $row['mobile'] ? size_format( $row['mobile'], 1 ) : '—' ); ?></td>
+							<td><span class="wpcc-caption"><?php esc_html_e( 'Desktop', 'wp-critical-css' ); ?></span><?php echo esc_html( $row['desktop'] ? size_format( $row['desktop'], 1 ) : '—' ); ?></td>
+							<td><span class="wpcc-caption"><?php esc_html_e( 'Generated', 'wp-critical-css' ); ?></span><?php echo esc_html( $row['stamp'] ? wp_date( 'Y-m-d H:i', $row['stamp'] ) : '—' ); ?></td>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>

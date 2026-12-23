@@ -77,4 +77,14 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 
 		$this->assertSame( '', $output );
 	}
+
+	public function test_first_run_shows_setup_instead_of_an_unusable_queue() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		wpcc_dashboard();
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'wpcc-setup', $html );
+		$this->assertStringContainsString( 'WPCC_SHARED_SECRET', $html );
+		$this->assertStringNotContainsString( 'wpcc_manage', $html );
+	}
 }

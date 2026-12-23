@@ -38,6 +38,8 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertSame( 'good', wpcc_health_result()['status'] );
 		$this->assertArrayHasKey( 'wpcc_generator', wpcc_health_checks( array() )['async'] );
 		ob_start();
+		wpcc_setup_guide();
+		$this->assertStringContainsString( 'options-general.php?page=wpcc', wpcc_settings_link( array() )[0] );
 		wpcc_dashboard();
 		wpcc_editor_box( get_post( $id ) );
 		$html = ob_get_clean();
