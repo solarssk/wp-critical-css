@@ -191,7 +191,7 @@ jobs:
           severity: CRITICAL,HIGH,MEDIUM
           ignore-unfixed: true
 
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         # Preserve the original pull/scan error if no report was produced.
         # A successful scan without a report must still fail at upload.
         if: always() && (success() || hashFiles('trivy-results.sarif') != '')
