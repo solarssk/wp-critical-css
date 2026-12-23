@@ -317,7 +317,8 @@ function wpcc_callback_owner( $url, $token ) {
 	if ( null === $token ) {
 		return wpcc_sweep_owner( $url );
 	}
-	$id = is_string( $token ) && $url ? (int) $token : 0;
+	// A UUID starting with e.g. 3e87 makes the full string look like scientific notation.
+	$id = is_string( $token ) && $url ? (int) explode( '.', $token, 2 )[0] : 0;
 	if ( ! $id || ! wpcc_receiver_post_is_eligible( $id ) || wpcc_job( $id )[1] !== $token || wpcc_webhook_permalink( $id ) !== $url ) {
 		return false;
 	}

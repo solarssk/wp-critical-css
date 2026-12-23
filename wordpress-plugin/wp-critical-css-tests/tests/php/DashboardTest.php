@@ -256,6 +256,13 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 2 ) ) );
 	}
 
+	public function test_request_id_is_not_a_float() {
+		$id    = self::factory()->post->create();
+		$token = $id . '.3e87c123-0000-4000-8000-000000000000';
+		update_post_meta( $id, '_wpcc_state', 'queued:' . $token );
+		$this->assertSame( $id, wpcc_callback_owner( get_permalink( $id ), $token ) );
+	}
+
 	public function test_history_prunes_old_events() {
 		$key = 'wpcc_evt_' . ( time() - WEEK_IN_SECONDS - 1 );
 		add_option( $key, '{}' );
