@@ -116,6 +116,17 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		wp_dequeue_style( 'wpcc-dashboard' );
 	}
 
+	public function test_post_snapshot_skips_permalink_filters() {
+		$id = self::factory()->post->create();
+		add_filter(
+			'post_link',
+			static function () {
+				throw new RuntimeException( 'Unexpected permalink lookup for an ordinary post.' );
+			}
+		);
+		$this->assertSame( '', wpcc_post_snapshot( $id )['prefix'] );
+	}
+
 	public function test_static_home_snapshot_and_clear() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id = self::factory()->post->create( array( 'post_type' => 'page' ) );

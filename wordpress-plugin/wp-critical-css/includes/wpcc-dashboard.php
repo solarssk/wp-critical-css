@@ -91,7 +91,8 @@ add_filter( 'site_status_tests', 'wpcc_health_checks' );
 add_action( 'wp_ajax_health-check-wpcc-generator', 'wpcc_health_ajax' );
 
 function wpcc_post_snapshot( $post_id ) {
-	$prefix  = wpcc_front_page_option_prefix( wpcc_webhook_permalink( $post_id ) );
+	// Only pages can be static homepages. Resolving post links can query categories per row.
+	$prefix  = 'page' === get_post_type( $post_id ) ? wpcc_front_page_option_prefix( wpcc_webhook_permalink( $post_id ) ) : '';
 	$read    = static function ( $key ) use ( $prefix, $post_id ) {
 		return $prefix ? get_option( $prefix . $key, '' ) : get_post_meta( $post_id, '_wpcc_critical_css_' . $key, true );
 	};
@@ -141,12 +142,12 @@ function wpcc_apply_action( $post_id, $operation, $delay = 0 ) {
 	if ( ! wpcc_receiver_post_is_eligible( $post_id ) || ! current_user_can( 'edit_post', $post_id ) || ! current_user_can( 'manage_options' ) ) {
 		return false;
 	}
-	$url    = wpcc_webhook_permalink( $post_id );
-	$prefix = wpcc_front_page_option_prefix( $url );
 	if ( 'generate' === $operation ) {
 		return wpcc_configured()
 			&& ! get_post_meta( $post_id, '_wpcc_excluded', true ) && wpcc_queue_post( $post_id, $delay );
 	}
+	$url    = wpcc_webhook_permalink( $post_id );
+	$prefix = wpcc_front_page_option_prefix( $url );
 	return wpcc_change_post_css( $post_id, $operation, $url, $prefix );
 }
 
