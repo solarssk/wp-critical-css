@@ -84,6 +84,7 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		wpcc_dashboard();
 		$html = ob_get_clean();
 		$this->assertStringContainsString( 'wpcc-setup', $html );
+		$this->assertStringContainsString( 'wpcc-first-run', $html );
 		$this->assertStringContainsString( 'WPCC_SHARED_SECRET', $html );
 		$this->assertStringNotContainsString( 'wpcc_manage', $html );
 	}

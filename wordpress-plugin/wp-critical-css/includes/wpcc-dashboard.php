@@ -258,7 +258,7 @@ function wpcc_dashboard() {
 		return;
 	}
 	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET ) {
-		echo '<div class="wrap wpcc"><header><h1><bdi dir="ltr">WP Critical CSS</bdi></h1></header><hr class="wp-header-end">';
+		echo '<div class="wrap wpcc wpcc-first-run"><header><h1><bdi dir="ltr">WP Critical CSS</bdi></h1></header><hr class="wp-header-end">';
 		wpcc_setup_guide();
 		echo '</div>';
 		return;
@@ -347,19 +347,23 @@ function wpcc_dashboard() {
 			<summary><?php esc_html_e( 'Settings and integrations', 'wp-critical-css' ); ?></summary>
 			<form method="post" action="<?php echo esc_url( $endpoint ); ?>">
 				<?php wpcc_form_fields(); ?>
-				<?php
-				$options = array(
-					'disable_auto'  => __( 'Pause generation on publish and update', 'wp-critical-css' ),
-					'disable_defer' => __( 'Keep stylesheets blocking', 'wp-critical-css' ),
-					'disable_purge' => __( 'Disable WP Rocket URL purges', 'wp-critical-css' ),
-				);
-				foreach ( $options as $key => $label ) :
-					?>
-					<p><label><input type="checkbox" name="<?php echo esc_attr( $key ); ?>" <?php checked( get_option( 'wpcc_' . $key ), 1 ); ?>><?php echo esc_html( $label ); ?></label></p>
-				<?php endforeach; ?>
-				<p><label><?php esc_html_e( 'Stylesheet handles to keep blocking (comma-separated)', 'wp-critical-css' ); ?><br>
-					<input type="text" dir="ltr" class="regular-text" name="wpcc_handles" value="<?php echo esc_attr( implode( ', ', (array) get_option( 'wpcc_blocking_handles', array() ) ) ); ?>">
-				</label></p>
+				<div class="wpcc-options">
+					<div>
+						<?php
+						$options = array(
+							'disable_auto'  => __( 'Pause generation on publish and update', 'wp-critical-css' ),
+							'disable_defer' => __( 'Keep stylesheets blocking', 'wp-critical-css' ),
+							'disable_purge' => __( 'Disable WP Rocket URL purges', 'wp-critical-css' ),
+						);
+						foreach ( $options as $key => $label ) :
+							?>
+							<p><label><input type="checkbox" name="<?php echo esc_attr( $key ); ?>" <?php checked( get_option( 'wpcc_' . $key ), 1 ); ?>><?php echo esc_html( $label ); ?></label></p>
+						<?php endforeach; ?>
+					</div>
+					<p><label><?php esc_html_e( 'Stylesheet handles to keep blocking (comma-separated)', 'wp-critical-css' ); ?><br>
+						<input type="text" dir="ltr" class="regular-text" name="wpcc_handles" value="<?php echo esc_attr( implode( ', ', (array) get_option( 'wpcc_blocking_handles', array() ) ) ); ?>">
+					</label></p>
+				</div>
 				<footer class="wpcc-actions"><button class="button button-primary" name="operation" value="settings"><?php esc_html_e( 'Save settings', 'wp-critical-css' ); ?></button></footer>
 			</form>
 		</details>

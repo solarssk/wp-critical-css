@@ -46,6 +46,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '3 / 25', $html );
 		$this->assertStringContainsString( '<bdi dir="ltr">WP Critical CSS</bdi>', $html );
 		$this->assertStringContainsString( 'wpcc-actions', $html );
+		$this->assertStringContainsString( 'wpcc-options', $html );
 		$this->assertStringContainsString( 'wpcc_manage', $html );
 		$this->assertStringNotContainsString( WPCC_SHARED_SECRET, $html );
 		$this->assertStringNotContainsString( WPCC_GENERATOR_URL, $html );

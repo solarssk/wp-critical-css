@@ -16,7 +16,7 @@ Until `WPCC_SHARED_SECRET` is defined in `wp-config.php`, an admin notice says "
 - Exposes the REST route `/wp-json/wpcc/v1/critical-css`, where the service delivers its result.
 - Inlines the stored CSS into the page and defers the page's stylesheets.
 
-It has no PHP dependencies and no settings screen; everything is a constant in `wp-config.php` ([Configuration](Configuration#wordpress-settings)).
+The plugin has no PHP dependencies. Manage generation and delivery in **Settings → Critical CSS**. Set the service URL and shared secret in `wp-config.php` ([Configuration](Configuration#wordpress-settings)).
 
 ## Verify the download (optional)
 
@@ -55,7 +55,11 @@ GitHub Artifact Attestations provides signed build provenance for the container 
 
 ## Dashboard
 
-Open **Settings → Critical CSS** with an administrator account or use the Settings link beside the activated plugin. Before you set the secret, this screen shows the setup steps. Reload it after saving the configuration. Action buttons follow the WordPress reading direction. They appear on the right in left-to-right interfaces and on the left in right-to-left interfaces. Check connection tests the configured generator using its sibling /status endpoint. The queue reading expires after five minutes. Last delivery records the most recent receiver write since installing this version. Site Health also runs this check.
+Open **Settings → Critical CSS** with an administrator account or use the Settings link beside the activated plugin. Before you set the secret, this screen shows the setup steps. Reload it after saving the configuration.
+
+The setup guide and dashboard are centered in the space beside the admin menu. On small screens the settings stack in one column and buttons have larger touch targets. Action buttons follow the WordPress reading direction. They appear on the right in left-to-right interfaces and on the left in right-to-left interfaces.
+
+**Check connection** tests the configured generator using its sibling /status endpoint. The queue reading expires after five minutes. Last delivery records the most recent receiver write since installing this version. Site Health also runs this check.
 
 Select up to 15 published posts or pages and choose Regenerate, Exclude, Include or Clear stored CSS. The editor sidebar links to a preselected row. Exclusion stops automatic requests and inline output for that post. A sweep can still refresh the stored copy. Clearing is not permanent if a render is already running. A partial result keeps regular stylesheets blocking. No confirmation means the request is over an hour old without a matching delivery.
 
