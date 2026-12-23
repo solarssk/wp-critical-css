@@ -347,13 +347,14 @@ function wpcc_connected_dashboard() {
 			<?php endif; ?>
 		</section>
 		<?php
+		$size     = wpcc_page_size();
 		$list     = new WP_Query(
 			array(
 				'post_type'      => array( 'post', 'page' ),
 				'post_status'    => 'publish',
-				'posts_per_page' => 15,
+				'posts_per_page' => $size,
 				'paged'          => $page_num,
-				'orderby'        => 'modified',
+				'orderby'        => array( 'modified' => 'DESC', 'ID' => 'DESC' ),
 				'p'              => $selected,
 				's'              => $search,
 			)
@@ -364,12 +365,26 @@ function wpcc_connected_dashboard() {
 			<header><h2><?php esc_html_e( 'Posts and pages', 'wp-critical-css' ); ?> · <?php echo esc_html( number_format_i18n( $list->found_posts ) ); ?></h2>
 				<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
 					<input type="hidden" name="page" value="wpcc">
+					<input type="hidden" name="rows" value="<?php echo esc_attr( $size ); ?>">
 					<input type="search" dir="auto" name="s" aria-label="<?php esc_attr_e( 'Search posts', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Search posts and pages', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
 					<button class="button"><?php esc_html_e( 'Search', 'wp-critical-css' ); ?></button>
 				</form>
 			</header>
 			<form method="post" action="<?php echo esc_url( $endpoint ); ?>">
 				<?php wpcc_form_fields(); ?>
+				<div class="wpcc-actions wpcc-bulk">
+					<label hidden><input type="checkbox" id="wpcc-all"> <?php esc_html_e( 'Select all on this page', 'wp-critical-css' ); ?></label>
+					<span aria-live="polite" class="wpcc-count" data-label="<?php esc_attr_e( 'Selected', 'wp-critical-css' ); ?>"></span>
+					<div>
+						<select name="operation" aria-label="<?php esc_attr_e( 'Action for selected posts', 'wp-critical-css' ); ?>">
+							<option value="generate"><?php esc_html_e( 'Regenerate', 'wp-critical-css' ); ?></option>
+							<option value="exclude"><?php esc_html_e( 'Exclude', 'wp-critical-css' ); ?></option>
+							<option value="include"><?php esc_html_e( 'Include', 'wp-critical-css' ); ?></option>
+							<option value="clear"><?php esc_html_e( 'Clear stored CSS', 'wp-critical-css' ); ?></option>
+						</select>
+						<button class="button button-primary"><?php esc_html_e( 'Apply to selection', 'wp-critical-css' ); ?></button>
+					</div>
+				</div>
 				<div class="wpcc-scroll">
 				<table class="widefat">
 					<thead><tr>
@@ -387,19 +402,8 @@ function wpcc_connected_dashboard() {
 					</tbody>
 				</table>
 				</div>
-				<footer class="wpcc-actions">
-					<?php wpcc_pagination( $page_num, $list->max_num_pages, $page_url ); ?>
-					<div>
-						<select name="operation" aria-label="<?php esc_attr_e( 'Action for selected posts', 'wp-critical-css' ); ?>">
-							<option value="generate"><?php esc_html_e( 'Regenerate', 'wp-critical-css' ); ?></option>
-							<option value="exclude"><?php esc_html_e( 'Exclude', 'wp-critical-css' ); ?></option>
-							<option value="include"><?php esc_html_e( 'Include', 'wp-critical-css' ); ?></option>
-							<option value="clear"><?php esc_html_e( 'Clear stored CSS', 'wp-critical-css' ); ?></option>
-						</select>
-						<button class="button button-primary"><?php esc_html_e( 'Apply to selection', 'wp-critical-css' ); ?></button>
-					</div>
-				</footer>
 			</form>
+			<?php wpcc_pagination( $page_num, $list->found_posts, $page_url ); ?>
 		</section>
 
 	</div>
@@ -417,17 +421,64 @@ function wpcc_elementor_saved( $document ) {
 
 add_action( 'elementor/document/after_save', 'wpcc_elementor_saved' );
 
-function wpcc_pagination( $page_num, $total, $page_url ) {
+function wpcc_sizes( $log ) {
+	return $log ? array( 15, 25, 50 ) : array( 5, 10, 15 );
+}
+
+function wpcc_page_size( $log = false ) {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination with an explicit allowlist.
+	$size = isset( $_GET['rows'] ) ? absint( $_GET['rows'] ) : 15;
+	return in_array( $size, wpcc_sizes( $log ), true ) ? $size : 15;
+}
+
+function wpcc_pagination( $page_num, $count, $page_url, $log = false ) {
+	$size  = wpcc_page_size( $log );
+	$total = max( 1, (int) ceil( $count / $size ) );
+	$first = ( $page_num - 1 ) * $size + 1;
+	$last  = min( $page_num * $size, $count );
+	$url   = add_query_arg( 'rows', $size, $page_url );
+	wp_parse_str( wp_parse_url( $page_url, PHP_URL_QUERY ), $filters );
 	?>
-	<nav>
-		<?php if ( $page_num > 1 ) : ?>
-			<a class="button" href="<?php echo esc_url( add_query_arg( 'paged', $page_num - 1, $page_url ) ); ?>"><?php esc_html_e( 'Previous', 'wp-critical-css' ); ?></a>
-		<?php endif; ?>
-		<?php if ( $page_num < $total ) : ?>
-			<a class="button" href="<?php echo esc_url( add_query_arg( 'paged', $page_num + 1, $page_url ) ); ?>"><?php esc_html_e( 'Next', 'wp-critical-css' ); ?></a>
-		<?php endif; ?>
-	</nav>
+	<footer class="wpcc-pages">
+		<span>
+			<?php
+			$range = $first > $last ? '0' : number_format_i18n( $first ) . '–' . number_format_i18n( $last );
+			/* translators: 1: visible row range, 2: matching row count. */
+			echo esc_html( sprintf( __( '%1$s of %2$s', 'wp-critical-css' ), $range, number_format_i18n( $count ) ) );
+			?>
+		</span>
+		<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
+			<?php foreach ( $filters as $key => $value ) : ?>
+				<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $value ); ?>">
+			<?php endforeach; ?>
+			<label for="wpcc-rows"><?php esc_html_e( 'Rows per page', 'wp-critical-css' ); ?></label>
+			<select name="rows" id="wpcc-rows">
+				<?php foreach ( wpcc_sizes( $log ) as $rows ) : ?>
+					<option value="<?php echo esc_attr( $rows ); ?>" <?php selected( $size, $rows ); ?>><?php echo esc_html( $rows ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<noscript><button class="button"><?php esc_html_e( 'Apply', 'wp-critical-css' ); ?></button></noscript>
+		</form>
+		<nav aria-label="<?php esc_attr_e( 'Pagination', 'wp-critical-css' ); ?>">
+			<?php wpcc_page_link( $url, min( $total, $page_num - 1 ), __( 'Previous', 'wp-critical-css' ) ); ?>
+			<span>
+				<?php
+				/* translators: 1: current page, 2: total pages. */
+				echo esc_html( sprintf( __( 'Page %1$s of %2$s', 'wp-critical-css' ), number_format_i18n( min( $total, $page_num ) ), number_format_i18n( $total ) ) );
+				?>
+			</span>
+			<?php wpcc_page_link( $url, $page_num < $total ? $page_num + 1 : 0, __( 'Next', 'wp-critical-css' ) ); ?>
+		</nav>
+	</footer>
 	<?php
+}
+
+function wpcc_page_link( $url, $page, $label ) {
+	if ( $page ) {
+		echo '<a class="button" href="' . esc_url( add_query_arg( 'paged', $page, $url ) ) . '">' . esc_html( $label ) . '</a>';
+	} else {
+		echo '<button class="button" disabled>' . esc_html( $label ) . '</button>';
+	}
 }
 
 function wpcc_status_summary( $probe ) {

@@ -189,6 +189,7 @@ function wpcc_filter_events( $events, $filter, $search ) {
 function wpcc_activity( $page_num, $search ) {
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only table filter.
 	$filter = isset( $_GET['event'] ) ? sanitize_key( wp_unslash( $_GET['event'] ) ) : '';
+	$size   = wpcc_page_size( true );
 	$events = wpcc_events();
 	$labels = array_intersect_key( wpcc_state_labels(), array_flip( array( 'ready', 'partial', 'failed', 'scheduled', 'queued', 'running', 'retry' ) ) );
 	$rows   = wpcc_filter_events( $events, $filter, $search );
@@ -207,6 +208,7 @@ function wpcc_activity( $page_num, $search ) {
 			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
 				<input type="hidden" name="page" value="wpcc">
 				<input type="hidden" name="tab" value="activity">
+				<input type="hidden" name="rows" value="<?php echo esc_attr( $size ); ?>">
 				<input type="search" dir="auto" name="s" aria-label="<?php esc_attr_e( 'Page title or #ID', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Page title or #ID', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
 				<select name="event" aria-label="<?php esc_attr_e( 'Event', 'wp-critical-css' ); ?>">
 					<option value=""><?php esc_html_e( 'All events', 'wp-critical-css' ); ?></option>
@@ -230,16 +232,14 @@ function wpcc_activity( $page_num, $search ) {
 			<?php if ( ! $rows ) : ?>
 				<tr><td colspan="5"><?php esc_html_e( 'No matching events.', 'wp-critical-css' ); ?></td></tr>
 			<?php endif; ?>
-			<?php foreach ( array_slice( $rows, ( $page_num - 1 ) * 15, 15 ) as $event ) : ?>
+			<?php foreach ( array_slice( $rows, ( $page_num - 1 ) * $size, $size ) as $event ) : ?>
 				<?php wpcc_activity_row( $event ); ?>
 			<?php endforeach; ?>
 			</tbody>
 		</table>
 		</div>
-		<footer class="wpcc-actions">
-			<?php wpcc_pagination( $page_num, ceil( count( $rows ) / 15 ), $url ); ?>
-			<span><?php esc_html_e( 'Based on the latest 500 events · 7 days maximum', 'wp-critical-css' ); ?></span>
-		</footer>
+		<?php wpcc_pagination( $page_num, count( $rows ), $url, true ); ?>
+		<div class="wpcc-retention"><?php esc_html_e( 'Based on the latest 500 events · 7 days maximum', 'wp-critical-css' ); ?></div>
 	</section>
 	<?php
 }

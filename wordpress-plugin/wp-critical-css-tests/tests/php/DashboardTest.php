@@ -190,12 +190,33 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 
 	public function test_pagination_keeps_search_on_the_settings_screen() {
 		ob_start();
-		wpcc_pagination( 2, 3, add_query_arg( 's', 'news', wpcc_admin_url() ) );
+		wpcc_pagination( 2, 37, add_query_arg( 's', 'news', wpcc_admin_url() ) );
 		$html = ob_get_clean();
+		$this->assertStringContainsString( '16–30 of 37', $html );
+		$this->assertStringContainsString( 'Page 2 of 3', $html );
 		$this->assertStringContainsString( 'paged=1', $html );
 		$this->assertStringContainsString( 'paged=3', $html );
 		$this->assertStringContainsString( 's=news', $html );
 		$this->assertStringContainsString( 'options-general.php?page=wpcc', $html );
+	}
+
+	public function test_rows_are_bounded_by_the_bulk_limit_and_log_filter() {
+		$_GET['rows'] = '50';
+		$this->assertSame( 15, wpcc_page_size() );
+		$this->assertSame( 50, wpcc_page_size( true ) );
+		ob_start();
+		wpcc_pagination( 2, 52, add_query_arg( 'event', 'failed', wpcc_admin_url() ), true );
+		$html = ob_get_clean();
+		$this->assertStringContainsString( '51–52 of 52', $html );
+		$this->assertStringContainsString( 'event=failed', $html );
+		$this->assertStringContainsString( 'rows=50', $html );
+		$_GET['rows'] = '10';
+		$this->assertSame( 10, wpcc_page_size() );
+		$this->assertSame( 15, wpcc_page_size( true ) );
+		unset( $_GET['rows'] );
+		ob_start();
+		wpcc_pagination( 1, 0, wpcc_admin_url() );
+		$this->assertStringContainsString( '0 of 0', ob_get_clean() );
 	}
 
 	public function test_connection_failure_never_marks_a_request_as_accepted() {

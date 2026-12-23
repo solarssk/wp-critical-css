@@ -99,7 +99,7 @@ function wpcc_settings_panel( $done ) {
 		<?php wpcc_form_fields(); ?>
 		<section class="wpcc-panel">
 			<?php
-			wpcc_card_title( __( 'Automatic generation', 'wp-critical-css' ), __( 'Choose what happens when you publish or update content. Manual requests and sitemap sweeps run independently.', 'wp-critical-css' ) );
+			wpcc_card_title( __( 'Automatic generation', 'wp-critical-css' ), __( 'These rules apply to publishing and edits. Manual requests and sitemap sweeps run separately.', 'wp-critical-css' ) );
 			wpcc_setting( 'disable_auto', __( 'Pause automatic generation', 'wp-critical-css' ), __( 'Jobs already scheduled will still run.', 'wp-critical-css' ) );
 			wpcc_setting( 'scope', __( 'Content types', 'wp-critical-css' ), __( 'Exclusions set in Overview always apply to automatic requests.', 'wp-critical-css' ) );
 			wpcc_setting( 'delay', __( 'Start delay', 'wp-critical-css' ), __( 'Allow time for a page cache to refresh. Repeated saves share the first scheduled job.', 'wp-critical-css' ) );
@@ -108,7 +108,7 @@ function wpcc_settings_panel( $done ) {
 		</section>
 		<section class="wpcc-panel">
 			<?php
-			wpcc_card_title( __( 'Stylesheets and cache', 'wp-critical-css' ), __( 'Changing stylesheet rules affects cached HTML across the site. Clear any separate CDN cache after saving.', 'wp-critical-css' ) );
+			wpcc_card_title( __( 'Stylesheets and cache', 'wp-critical-css' ), __( 'After changing loading rules, clear any separate CDN cache.', 'wp-critical-css' ) );
 			wpcc_setting( 'disable_defer', __( 'Keep stylesheets blocking', 'wp-critical-css' ), __( 'Keep normal loading for all styles if your security policy blocks inline event handlers.', 'wp-critical-css' ) );
 			wpcc_setting( 'handles', __( 'Blocking exceptions', 'wp-critical-css' ), __( 'When deferring styles, keep these WordPress handles blocking. Separate up to 100 names with commas.', 'wp-critical-css' ) );
 			wpcc_setting( 'disable_purge', __( 'Disable WP Rocket cache clearing', 'wp-critical-css' ), __( 'Enable this if another tool clears the cache after delivery and rule changes.', 'wp-critical-css' ) );
@@ -228,7 +228,7 @@ function wpcc_help() {
 	}
 	?>
 	<section class="wpcc-panel">
-		<?php wpcc_card_title( __( 'Report a bug', 'wp-critical-css' ), __( 'Check existing issues first. The bug form opens on GitHub. Nothing is posted automatically.', 'wp-critical-css' ) ); ?>
+		<?php wpcc_card_title( __( 'Report a bug', 'wp-critical-css' ), __( 'Check existing issues before opening a new report on GitHub.', 'wp-critical-css' ) ); ?>
 		<div class="wpcc-report">
 			<label for="wpcc-report"><?php esc_html_e( 'Environment summary', 'wp-critical-css' ); ?></label>
 			<p><?php esc_html_e( 'Review before sharing. This summary excludes site URLs, secrets, page titles and logs.', 'wp-critical-css' ); ?></p>

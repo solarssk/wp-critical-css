@@ -63,7 +63,7 @@ All dashboard tabs and setup share the same width and margins beside the admin m
 
 **Check connection** tests the configured generator using its sibling /status endpoint. The queue reading expires after five minutes. Last delivery records the most recent receiver write since installing this version. Site Health also runs this check.
 
-Select up to 15 published posts or pages and choose Regenerate, Exclude, Include or Clear stored CSS. The editor sidebar links to a preselected row. Exclusion stops automatic requests and inline output for that post. A sweep can still refresh the stored copy. Clearing is not permanent if a render is already running. A partial result keeps regular stylesheets blocking. No confirmation means the request is over an hour old without a matching delivery.
+**Rows per page** shows 5, 10 or 15 entries in Overview and 15, 25 or 50 in Activity log. Changing the size returns to the first page with current filters. **Select all on this page** selects only the visible rows. Moving to another page clears the selection. Choose Regenerate, Exclude, Include or Clear stored CSS. The editor sidebar links to a preselected row. Exclusion stops automatic requests and inline output for that post. A sweep can still refresh the stored copy. Clearing is not permanent if a render is already running. A partial result keeps regular stylesheets blocking. No confirmation means the request is over an hour old without a matching delivery.
 
 ## Settings and diagnostics
 
