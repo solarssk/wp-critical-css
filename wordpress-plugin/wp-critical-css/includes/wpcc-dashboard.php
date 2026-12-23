@@ -164,22 +164,37 @@ function wpcc_handle_actions() {
 	check_admin_referer( 'wpcc_manage' );
 	$operation = isset( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : '';
 	$ids       = isset( $_POST['items'] ) ? array_unique( array_map( 'absint', (array) wp_unslash( $_POST['items'] ) ) ) : array();
-	$done      = 0;
+	$handles   = isset( $_POST['wpcc_handles'] ) ? sanitize_text_field( wp_unslash( $_POST['wpcc_handles'] ) ) : '';
+	$flags     = array();
+	foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto' ) as $key ) {
+		$flags[ $key ] = (int) isset( $_POST[ $key ] );
+	}
+	$done = wpcc_process_selection( $operation, $ids, $handles, $flags );
+	wp_safe_redirect( null === $done ? wpcc_admin_url() : add_query_arg( 'wpcc_done', $done, wpcc_admin_url() ) );
+	exit;
+}
+
+function wpcc_process_selection( $operation, $ids, $handles, $flags = array() ) {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return 0;
+	}
+	$done = 0;
 	if ( 'probe' === $operation ) {
 		wpcc_probe();
 		$done = null;
 	} elseif ( 'settings' === $operation ) {
 		foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto' ) as $key ) {
-			update_option( 'wpcc_' . $key, (int) isset( $_POST[ $key ] ) );
+			update_option( 'wpcc_' . $key, $flags[ $key ] ?? 0 );
 		}
+		$names = array_filter( array_map( 'trim', explode( ',', $handles ) ) );
+		update_option( 'wpcc_blocking_handles', array_slice( array_unique( $names ), 0, 100 ) );
 		$done = 1;
 	} elseif ( count( $ids ) <= 15 ) {
 		foreach ( $ids as $post_id ) {
 			$done += (int) wpcc_apply_action( $post_id, $operation );
 		}
 	}
-	wp_safe_redirect( null === $done ? wpcc_admin_url() : add_query_arg( 'wpcc_done', $done, wpcc_admin_url() ) );
-	exit;
+	return $done;
 }
 
 add_action( 'admin_post_wpcc_manage', 'wpcc_handle_actions' );
@@ -296,7 +311,12 @@ function wpcc_dashboard() {
 							<td><label><input type="checkbox" name="items[]" value="<?php echo esc_attr( $item->ID ); ?>" <?php checked( $selected, $item->ID ); ?>>
 							<?php echo esc_html( '' === $item->post_title ? '#' . $item->ID : get_the_title( $item ) ); ?></label>
 							<?php echo esc_html( strtoupper( (string) $lang ) ); ?></td>
-							<td><span class="wpcc-pill wpcc-<?php echo esc_attr( $row['state'] ); ?>"><?php echo esc_html( $labels[ $row['state'] ] ); ?></span></td>
+							<td><span class="wpcc-pill wpcc-<?php echo esc_attr( $row['state'] ); ?>"><?php echo esc_html( $labels[ $row['state'] ] ); ?></span>
+								<?php if ( in_array( $row['state'], array( 'failed', 'retry' ), true ) ) : ?>
+									<?php $code = (int) get_post_meta( $item->ID, '_wpcc_http_code', true ); ?>
+									<small><?php echo $code ? 'HTTP ' . esc_html( $code ) : esc_html__( 'No response', 'wp-critical-css' ); ?></small>
+								<?php endif; ?>
+							</td>
 							<td><?php echo esc_html( size_format( $row['mobile'], 1 ) ); ?></td>
 							<td><?php echo esc_html( size_format( $row['desktop'], 1 ) ); ?></td>
 							<td><?php echo esc_html( $row['stamp'] ? wp_date( 'Y-m-d H:i', $row['stamp'] ) : '—' ); ?></td>
@@ -315,14 +335,7 @@ function wpcc_dashboard() {
 						</select>
 						<button class="button button-primary"><?php esc_html_e( 'Apply to selection', 'wp-critical-css' ); ?></button>
 					</div>
-					<nav>
-						<?php if ( $page_num > 1 ) : ?>
-							<a class="button" href="<?php echo esc_url( add_query_arg( 'paged', $page_num - 1, $page_url ) ); ?>"><?php esc_html_e( 'Previous', 'wp-critical-css' ); ?></a>
-						<?php endif; ?>
-						<?php if ( $page_num < $list->max_num_pages ) : ?>
-							<a class="button" href="<?php echo esc_url( add_query_arg( 'paged', $page_num + 1, $page_url ) ); ?>"><?php esc_html_e( 'Next', 'wp-critical-css' ); ?></a>
-						<?php endif; ?>
-					</nav>
+					<?php wpcc_pagination( $page_num, $list->max_num_pages, $page_url ); ?>
 				</header>
 			</form>
 		</section>
@@ -340,6 +353,9 @@ function wpcc_dashboard() {
 					?>
 					<p><label><input type="checkbox" name="<?php echo esc_attr( $key ); ?>" <?php checked( get_option( 'wpcc_' . $key ), 1 ); ?>><?php echo esc_html( $label ); ?></label></p>
 				<?php endforeach; ?>
+				<p><label><?php esc_html_e( 'Stylesheet handles to keep blocking (comma-separated)', 'wp-critical-css' ); ?><br>
+					<input type="text" class="regular-text" name="wpcc_handles" value="<?php echo esc_attr( implode( ', ', (array) get_option( 'wpcc_blocking_handles', array() ) ) ); ?>">
+				</label></p>
 				<button class="button" name="operation" value="settings"><?php esc_html_e( 'Save settings', 'wp-critical-css' ); ?></button>
 			</form>
 		</details>
@@ -357,3 +373,16 @@ function wpcc_elementor_saved( $document ) {
 }
 
 add_action( 'elementor/document/after_save', 'wpcc_elementor_saved' );
+
+function wpcc_pagination( $page_num, $total, $page_url ) {
+	?>
+	<nav>
+		<?php if ( $page_num > 1 ) : ?>
+			<a class="button" href="<?php echo esc_url( add_query_arg( 'paged', $page_num - 1, $page_url ) ); ?>"><?php esc_html_e( 'Previous', 'wp-critical-css' ); ?></a>
+		<?php endif; ?>
+		<?php if ( $page_num < $total ) : ?>
+			<a class="button" href="<?php echo esc_url( add_query_arg( 'paged', $page_num + 1, $page_url ) ); ?>"><?php esc_html_e( 'Next', 'wp-critical-css' ); ?></a>
+		<?php endif; ?>
+	</nav>
+	<?php
+}

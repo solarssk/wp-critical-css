@@ -140,4 +140,19 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertFalse( $GLOBALS['wpcc_critical_css_active'] );
 		unset( $GLOBALS['wpcc_critical_css_active'] );
 	}
+
+	public function test_bulk_limit_and_stylesheet_exceptions() {
+		$id = self::factory()->post->create();
+		$this->assertSame( 0, wpcc_process_selection( 'settings', array(), 'theme' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( 0, wpcc_process_selection( 'exclude', range( 1, 16 ), '' ) );
+		$this->assertSame( 1, wpcc_process_selection( 'exclude', array( $id ), '' ) );
+		$this->assertSame( 1, wpcc_process_selection( 'settings', array(), 'theme, forms, theme' ) );
+		$this->assertSame( array( 'theme', 'forms' ), get_option( 'wpcc_blocking_handles' ) );
+		$GLOBALS['wpcc_critical_css_active'] = true;
+		$link                                = '<link rel="stylesheet" href="/theme.css">';
+		$this->assertSame( $link, wpcc_defer_stylesheet( $link, 'theme' ) );
+		$this->assertNotSame( $link, wpcc_defer_stylesheet( $link, 'other' ) );
+		unset( $GLOBALS['wpcc_critical_css_active'] );
+	}
 }

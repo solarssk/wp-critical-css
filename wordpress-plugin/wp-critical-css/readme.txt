@@ -12,7 +12,7 @@ Self-hosted critical CSS generator: inlines above-the-fold CSS per post/page and
 
 == Description ==
 
-WP Critical CSS replaces paid/metered critical-CSS services (e.g. WP Rocket's Remove Unused CSS, QUIC.cloud's free tier) with a locally-run equivalent. A real headless browser renders each URL and extracts the above-the-fold CSS for mobile and desktop viewports; this plugin stores that CSS per post/page (or, for the homepage, as site options - see below) and inlines it into `<style id="wpcc-critical-css">` on the matching request, deferring the theme's regular stylesheets via the standard `media="print"` + `onload` swap.
+WP Critical CSS generates first-screen styles on your own infrastructure and retains the full stylesheet for later loading. A real headless browser renders each URL and extracts the above-the-fold CSS for mobile and desktop viewports; this plugin stores that CSS per post/page (or, for the homepage, as site options - see below) and inlines it into `<style id="wpcc-critical-css">` on the matching request, deferring the theme's regular stylesheets via the standard `media="print"` + `onload` swap.
 
 This is **not distributed through the WordPress.org plugin directory** - it's installed manually from a GitHub Release zip (`Plugins > Add New Plugin > Upload Plugin` in wp-admin). See the [project README](https://github.com/solarssk/wp-critical-css) for the full architecture and [docs/DEPLOYMENT.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/DEPLOYMENT.md) for the deployment walkthrough, including the companion `critical-css-service` container this plugin talks to.
 
@@ -27,6 +27,8 @@ This is **not distributed through the WordPress.org plugin directory** - it's in
 2. In wp-admin, go to `Plugins > Add New Plugin > Upload Plugin` and select the zip.
 3. Activate the plugin.
 4. Define `WPCC_SHARED_SECRET` in `wp-config.php` and deploy the companion service - see [docs/DEPLOYMENT.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/DEPLOYMENT.md).
+
+5. Open Settings > Critical CSS, check the connection, then select a published page and choose Regenerate. A queued status confirms admission. Ready indicates that both styles are available.
 
 == Frequently Asked Questions ==
 

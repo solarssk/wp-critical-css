@@ -53,7 +53,9 @@
 
 ## What it does
 
-WP Rocket's Remove Unused CSS and QUIC.cloud's free tier both solve the same problem - shipping only the CSS a page actually needs above the fold - behind a paid plan or a metered quota. **WP Critical CSS** does the same job with a container you run yourself: a companion Node service drives a real headless Chrome to render each URL and extract the above-the-fold CSS for mobile and desktop separately, and a small WordPress plugin inlines it and defers the rest.
+**WP Critical CSS** renders each URL in a self-hosted Chrome container and extracts first-screen CSS separately for mobile and desktop. The WordPress plugin inlines that CSS and defers the complete stylesheets. This keeps rules for interactions and content below the fold available.
+
+Open **Settings → Critical CSS** to check the generator, review delivery status and regenerate selected pages. See the [dashboard guide](docs/wiki/Install-the-Plugin.md#dashboard).
 
 No account, no per-page limits, no third-party service touching your site's HTML.
 

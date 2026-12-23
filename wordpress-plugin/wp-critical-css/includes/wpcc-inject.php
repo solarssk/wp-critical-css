@@ -86,7 +86,7 @@ if ( ! function_exists( 'wpcc_defer_stylesheet' ) ) {
 	 */
 	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- $handle is a required part of the style_loader_tag filter's own signature; same reasoning as the NOSONAR S1172 note below.
 	function wpcc_defer_stylesheet( $html, $handle ) { // NOSONAR php:S100,S1142,S1172 - WordPress Coding Standards mandate snake_case; each return is a distinct short-circuit ("nothing to defer" / "not a stylesheet tag" / "media already excludes it"), not a single-exit candidate; $handle is a required part of the style_loader_tag filter's own signature, see the docblock above
-		if ( empty( $GLOBALS['wpcc_critical_css_active'] ) || is_admin() || get_option( 'wpcc_disable_defer' ) ) {
+		if ( empty( $GLOBALS['wpcc_critical_css_active'] ) || is_admin() || get_option( 'wpcc_disable_defer' ) || in_array( $handle, (array) get_option( 'wpcc_blocking_handles', array() ), true ) ) {
 			return $html;
 		}
 
