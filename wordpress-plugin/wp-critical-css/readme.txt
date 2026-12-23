@@ -4,7 +4,7 @@ Tags: performance, critical-css, page-speed, core-web-vitals, self-hosted
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -41,6 +41,10 @@ It's a small, self-hosted companion to a specific Node/Puppeteer service (also i
 The REST route this plugin registers (`wpcc/v1/critical-css`) is how the companion service delivers generated CSS back to WordPress. The configured shared secret is the sole authentication gate on that route (checked with a timing-safe comparison); see [docs/SECURITY-CONTROLS.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/SECURITY-CONTROLS.md) for the full threat model.
 
 == Changelog ==
+
+= 0.3.1 =
+* WordPress admin notices appear above the logo during setup and on all dashboard tabs.
+* Update the generator to 0.3.1 for Chrome startup on read-only containers.
 
 = 0.3.0 =
 * Adds setup, page status, bulk actions and an activity log under Settings > Critical CSS.

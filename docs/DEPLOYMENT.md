@@ -238,6 +238,7 @@ The first release after 0.2.8 no longer uses the `critical` npm package. The ser
 **Before you upgrade**
 
 - If a firewall or bot filter in front of your site decides by User-Agent, allow the new one. Every request the service makes for a page or a stylesheet now carries `Mozilla/5.0 (compatible; wp-critical-css/<version>; +https://github.com/solarssk/wp-critical-css)`, where it used to carry its HTTP client's default. The requests Chrome makes while rendering are unchanged.
+- With a read-only root, Chrome uses `/tmp/cc-config` and `/tmp/cc-cache` by default. If Chrome reports `chrome_crashpad_handler: --database is required`, check that the runtime user can write to both XDG paths. Regenerate a page to verify the fix. The health endpoint does not launch Chrome.
 - `/tmp` must be writable (the example compose file mounts a tmpfs there). It always had to be: each render writes a copy of the page there and removes it afterwards.
 - Know how big your largest pages are. A page far over the limits below now fails early, with a message. A page inside them can still be more than the example compose file's 1 GiB container can lay out, which is a different failure with a different log; see [Memory and very large pages](#memory-and-very-large-pages) for the numbers, the two signatures and `mem_limit`.
 

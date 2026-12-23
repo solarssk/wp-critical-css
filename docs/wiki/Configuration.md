@@ -26,6 +26,8 @@ These are baked into the image. Leave them alone unless you know why.
 |---|---|---|---|
 | `NODE_ENV` | no | `production` | Puts Express in production mode. The service also never returns a stack trace on its own, whatever this is set to. |
 | `UV_THREADPOOL_SIZE` | no | `16` | Sizes the thread pool that the service's name lookups share. The local network proxy (see [Security Overview](Security-Overview)) uses at most half of it, so lowering it only makes its lookups queue for longer. |
+| `XDG_CONFIG_HOME` | no | `/tmp/cc-config` | Chrome writes its Crashpad data here. Keep this directory writable when the root filesystem is read-only. |
+| `XDG_CACHE_HOME` | no | `/tmp/cc-cache` | Writable Chrome runtime cache. The installed browser stays in the image. |
 | `PUPPETEER_CHROME_VERSION` | no | the pinned Stable build | The Chrome build the image carries. It changes only with a release; see [Upgrading and Releases](Upgrading-and-Releases). The other `PUPPETEER_*` variables in the image belong to the same pin. |
 
 ## WordPress settings

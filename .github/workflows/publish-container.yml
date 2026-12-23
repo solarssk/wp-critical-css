@@ -230,7 +230,9 @@ jobs:
         env:
           IMAGE: ghcr.io/${{ github.repository }}:ci-scan
         run: |
-          docker run --rm -i --network none -e CHECK_RENDER_MODE=html "$IMAGE" node --input-type=module - < service/scripts/check-render.mjs
+          docker run --rm -i --read-only --cap-drop ALL --tmpfs /tmp \
+            --tmpfs /home/pptruser/.cache/puppeteer/tmp \
+            --network none -e CHECK_RENDER_MODE=html "$IMAGE" node --input-type=module - < service/scripts/check-render.mjs
 
       - name: Push image
         id: push
