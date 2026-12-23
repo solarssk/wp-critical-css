@@ -45,6 +45,8 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		wpcc_editor_box( get_post( $id ) );
 		$html = ob_get_clean();
 		$this->assertStringContainsString( '3 / 25', $html );
+		$this->assertSame( 1, substr_count( $html, 'wp-header-end' ) );
+		$this->assertMatchesRegularExpression( '~<hr class="wp-header-end">\s*<header><h1>~', $html );
 		$this->assertStringContainsString( '<bdi dir="ltr">WP Critical CSS</bdi>', $html );
 		$this->assertStringContainsString( 'wpcc-toolbar', $html );
 		$this->assertStringContainsString( 'tab=settings', $html );

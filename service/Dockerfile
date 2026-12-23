@@ -61,6 +61,11 @@ RUN apt-get update \
 
 COPY --chown=pptruser:pptruser server.js lib.js ssrf-chromium.js ssrf-proxy.js stylesheets.js rebase.js page-fetch.js critical-css.js shared-css.js ./
 
+# Chrome needs writable Crashpad and cache directories even with a temporary profile.
+# Keep the installed browser in PUPPETEER_CACHE_DIR on the read-only root.
+ENV XDG_CONFIG_HOME=/tmp/cc-config
+ENV XDG_CACHE_HOME=/tmp/cc-cache
+
 USER pptruser
 
 EXPOSE 3939

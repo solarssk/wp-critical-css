@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.1] - 2026-12-23
+
+### Fixed
+
+- WordPress admin notices now appear above the WP Critical CSS logo during setup and on every dashboard tab.
+- Chrome can start with a read-only container filesystem. The image directs Crashpad and cache writes to the writable temporary filesystem.
+
+### Deploy
+
+1. Update the generator to `ghcr.io/solarssk/wp-critical-css:0.3.1` or `docker.io/solarssk/wp-critical-css:0.3.1`, then install `wp-critical-css-0.3.1.zip`. Keep the existing shared secret and writable `/tmp` mount.
+2. Regenerate one published page and confirm **Ready** with new mobile and desktop CSS. A successful connection check alone does not start Chrome.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

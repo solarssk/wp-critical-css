@@ -24,8 +24,8 @@ function wpcc_register_dashboard() {
 }
 
 function wpcc_dashboard_assets() {
-	wp_enqueue_script( 'wpcc-dashboard', plugins_url( 'assets/dashboard.js', dirname( __DIR__ ) . '/wp-critical-css.php' ), array(), '0.3.0', true );
-	wp_enqueue_style( 'wpcc-dashboard', plugins_url( 'assets/dashboard.css', dirname( __DIR__ ) . '/wp-critical-css.php' ), array(), '0.3.0' );
+	wp_enqueue_script( 'wpcc-dashboard', plugins_url( 'assets/dashboard.js', dirname( __DIR__ ) . '/wp-critical-css.php' ), array(), '0.3.1', true );
+	wp_enqueue_style( 'wpcc-dashboard', plugins_url( 'assets/dashboard.css', dirname( __DIR__ ) . '/wp-critical-css.php' ), array(), '0.3.1' );
 }
 
 add_action( 'admin_menu', 'wpcc_register_dashboard' );
@@ -322,7 +322,7 @@ function wpcc_dashboard() {
 		return;
 	}
 	if ( ! wpcc_configured() ) {
-		echo '<div class="wrap wpcc wpcc-first-run"><header><h1><bdi dir="ltr">WP Critical CSS</bdi></h1></header><hr class="wp-header-end">';
+		echo '<div class="wrap wpcc wpcc-first-run"><hr class="wp-header-end"><header><h1><bdi dir="ltr">WP Critical CSS</bdi></h1></header>';
 		wpcc_setup_guide();
 		echo '</div>';
 		return;
@@ -340,12 +340,12 @@ function wpcc_connected_dashboard() {
 	$summary  = wpcc_status_summary( $probe );
 	?>
 	<div class="wrap wpcc">
+		<hr class="wp-header-end">
 		<header><h1><bdi dir="ltr">WP Critical CSS</bdi></h1>
 			<?php if ( '' === $tab || 'diagnostics' === $tab ) : ?>
 				<?php wpcc_probe_button( $tab ); ?>
 			<?php endif; ?>
 		</header>
-		<hr class="wp-header-end">
 		<?php
 		wpcc_tabs( $tab );
 		wpcc_connection_notice();

@@ -86,6 +86,8 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		$html = ob_get_clean();
 		$this->assertStringContainsString( 'wpcc-setup', $html );
 		$this->assertStringContainsString( 'wpcc-first-run', $html );
+		$this->assertSame( 1, substr_count( $html, 'wp-header-end' ) );
+		$this->assertMatchesRegularExpression( '~<hr class="wp-header-end">\s*<header><h1>~', $html );
 		$this->assertStringContainsString( 'wpcc_connect', $html );
 		$this->assertStringNotContainsString( 'wpcc_manage', $html );
 	}
