@@ -22,7 +22,7 @@ This page is the short, practical version. The complete threat model, with the c
 ## What you need to do
 
 - **Keep `/generate` and `/sweep` internal.** Both are gated only by the secret and are not rate limited. Do not publish port 3939; let WordPress reach it over the Docker network.
-- **Use a long random secret**, the same on both sides, and keep it only in `.env` and `wp-config.php`. Whoever holds it can write CSS into your pages.
+- **Use a long random secret**, the same on both sides, and keep it in the service environment and either the encrypted WordPress connection or `wp-config.php`. Whoever holds it can write CSS into your pages.
 - **Scope the receiver route if you can.** `/wp-json/wpcc/v1/critical-css` only needs to be reachable from the service, so a reverse proxy or CDN rule that allows just that address closes it to everyone else.
 - **Consider [Network Egress Filtering](Network-Egress-Filtering).** It is an independent, network-level second line that makes private addresses unreachable from the container whatever Chrome does.
 - **Run the latest release.** Only the latest tagged release is supported, and a Chrome security update reaches you only with a release. See [Upgrading and Releases](Upgrading-and-Releases).

@@ -2,7 +2,7 @@
 
 Everything you can set, with its default. The tables below are checked against the code on every pull request, so a setting that is added, removed or re-defaulted without updating this page fails CI.
 
-The service is configured with environment variables: the `.env` next to your `docker-compose.yml`, copied from [`.env.example`](https://github.com/solarssk/wp-critical-css/blob/main/.env.example). Docker reads it when the container is created, so apply a change with `docker compose up -d`; a plain `docker restart` does not re-read it. The plugin is configured with constants in `wp-config.php`.
+The service is configured with environment variables: the `.env` next to your `docker-compose.yml`, copied from [`.env.example`](https://github.com/solarssk/wp-critical-css/blob/main/.env.example). Docker reads it when the container is created, so apply a change with `docker compose up -d`; a plain `docker restart` does not re-read it. Configure the plugin in wp-admin or by file.
 
 ## Service settings
 
@@ -30,11 +30,17 @@ These are baked into the image. Leave them alone unless you know why.
 
 ## WordPress settings
 
-Define these in `wp-config.php`, above the line that says to stop editing. Only `WPCC_SHARED_SECRET` is required.
+Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection** and enter both again.
+
+The form requires an administrator (network administrator on multisite) and PHP Sodium. Use HTTPS. HTTP is accepted for single-label Docker names or private IPv4 addresses on trusted networks. Use 16–512 printable ASCII characters without spaces. WordPress checks the sibling `/status` endpoint before saving. A failed test leaves the previous pair active. Configure the generator separately, including its receiver URL.
+
+The saved pair overrides both connection constants for this site. WordPress stores it encrypted in a non-autoloaded option. If authentication salts change, re-enter the pair. **Restore wp-config.php** removes the override. Without a file secret, **Disconnect** returns to setup.
+
+To configure by file, define these constants in `wp-config.php` above the stop editing line.
 
 | Constant | Required | Default | What it does |
 |---|---|---|---|
-| `WPCC_SHARED_SECRET` | yes | - | The same value as `SHARED_SECRET`. Without it the plugin sends no webhook, the receiver answers 503 and an admin notice says so. CSS that is already stored keeps being served. |
+| `WPCC_SHARED_SECRET` | no | - | Required for file configuration only. Match `SHARED_SECRET`. Without either configuration, the receiver answers 503 and existing CSS stays available. |
 | `WPCC_GENERATOR_URL` | no | `http://critical-css-service:3939/generate` | Where the plugin sends "render this URL". Change it if your service container has another name or port. Plain HTTP is intentional: this call stays on the internal Docker network. |
 | `WPCC_RECEIVER_MAX_CSS_BYTES` | no | `524288` | Largest accepted size of each CSS field (512 KB). A bigger delivery is refused with `413`; the response reports both sizes and the limit. |
 | `WPCC_RECEIVER_RATE_LIMIT` | no | `60` | Requests allowed per window. Applies twice: to failed secret checks per caller IP (brute-force throttle) and, as one global cap, to every authenticated delivery, accepted or not. Over the limit answers `429`. |

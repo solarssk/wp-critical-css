@@ -62,7 +62,7 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		$output = ob_get_clean();
 
 		$this->assertStringContainsString( 'notice-warning', $output );
-		$this->assertStringContainsString( 'WPCC_SHARED_SECRET', $output );
+		$this->assertStringContainsString( 'Settings > Critical CSS', $output );
 	}
 
 	public function test_admin_notice_is_hidden_for_a_user_without_the_capability() {
@@ -86,7 +86,60 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		$html = ob_get_clean();
 		$this->assertStringContainsString( 'wpcc-setup', $html );
 		$this->assertStringContainsString( 'wpcc-first-run', $html );
-		$this->assertStringContainsString( 'WPCC_SHARED_SECRET', $html );
+		$this->assertStringContainsString( 'wpcc_connect', $html );
 		$this->assertStringNotContainsString( 'wpcc_manage', $html );
+	}
+
+	public function test_dashboard_connection_uses_a_verified_pair_without_php_constants() {
+		$url = 'http://example-generator:3939/generate';
+		$key = 'example-test-only-credential';
+		$this->assertSame( 'invalid', wpcc_store_connection( $url, $key ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$requests = array();
+		add_filter(
+			'pre_http_request',
+			static function ( $preempt, $args, $endpoint ) use ( &$requests ) {
+				$requests[] = array( $endpoint, $args['redirection'] );
+				return array(
+					'response' => array( 'code' => 1 === count( $requests ) ? 200 : 403 ),
+					'body'     => '{"status":"ok","queueLength":0,"capacity":5}',
+				);
+			},
+			10,
+			3
+		);
+		$this->assertSame( 'invalid', wpcc_store_connection( $url, '' ) );
+		$this->assertSame( 'saved', wpcc_store_connection( $url, $key ) );
+		$this->assertSame( array( 'http://example-generator:3939/status', 0 ), $requests[0] );
+		$this->assertStringNotContainsString( $key, get_option( 'wpcc_connection' ) );
+		$this->assertTrue( wpcc_configured() );
+		$this->assertSame( 'failed', wpcc_store_connection( 'https://other.example/generate', 'example-other-credential' ) );
+		$this->assertSame( $url, wpcc_connection()[0] );
+		$this->assertTrue( get_transient( 'wpcc_probe' )['ok'] );
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_header( 'X-WPCC-Secret', $key );
+		$this->assertNull( wpcc_receiver_auth_error( $request ) );
+		$_GET['tab']         = 'connection';
+		$_GET['wpcc_result'] = 'failed';
+		ob_start();
+		wpcc_dashboard();
+		$html = ob_get_clean();
+		unset( $_GET['tab'], $_GET['wpcc_result'] );
+		$this->assertStringContainsString( 'Connection test failed', $html );
+		$this->assertStringContainsString( 'Disconnect', $html );
+		$this->assertStringNotContainsString( $key, $html );
+		update_option( 'wpcc_connection', str_repeat( 'ab', 70 ) );
+		$this->assertFalse( wpcc_configured() );
+		delete_option( 'wpcc_connection' );
+		$this->assertFalse( wpcc_configured() );
+	}
+
+	public function test_endpoint_validation() {
+		foreach ( array( 'https://example.org/api/generate', 'http://192.168.10.11:3939/generate/', 'http://generator:3939/generate' ) as $url ) {
+			$this->assertTrue( wpcc_valid_endpoint( $url ) );
+		}
+		foreach ( array( 'http://example.com/generate', 'http://127.0.0.1/generate', 'http://169.254.169.254/generate', 'http://user@example.com/generate', 'https://example.org/generate?key=1', 'https://example.org/status', 'https://example.org:90000/generate' ) as $url ) {
+			$this->assertFalse( wpcc_valid_endpoint( $url ) );
+		}
 	}
 }

@@ -25,7 +25,9 @@ Never commit the real `.env` file.
 
 ## 2. Configure WordPress
 
-Add the same secret to `wp-config.php` - this is not optional. The plugin fails closed (does nothing) if the constant is missing, rather than falling back to a value baked into source - you'll see an admin notice about it once the plugin below is active.
+Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection** and enter both again.
+
+For file-based deployments you can still set `WPCC_GENERATOR_URL` and the secret in `wp-config.php` instead.
 
 ```php
 define( 'WPCC_SHARED_SECRET', '<same value as SHARED_SECRET in .env>' );
@@ -101,7 +103,7 @@ gh attestation verify "wp-critical-css-${VERSION}.zip" \
 
 The verification checks the zip's digest, the signing workflow, the source tag and the GitHub-hosted runner. The companion `wp-critical-css-X.Y.Z.zip.intoto.jsonl` contains the same signed in-toto DSSE envelope; the `.attestation.json` bundle also carries the certificate and transparency-log proof required by the command above. Provenance is separate from the existing cosign signature. Both are best effort: missing provenance assets mean that provenance was not attached, even if publication succeeded. A retry must run the workflow **from the tag**, with the same tag as its `ref` input. The workflow refuses to attest a checkout whose commit differs from the workflow revision.
 
-If `WPCC_SHARED_SECRET` isn't defined yet (step 2 above), an admin notice says so - it's harmless, the plugin just won't do anything until it's set.
+Verify the connection in **Settings → Critical CSS**, then regenerate one published page to test delivery.
 
 ## 6. Backfill existing content
 

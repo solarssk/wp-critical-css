@@ -7,7 +7,7 @@ Start with the service log, which says what it did with every URL: `docker logs 
 Work through these in order:
 
 1. **Has it been generated yet?** A page gets CSS when it is saved or when a sweep reaches it. Look for `delivered for <url>` in the log. For a page that was never saved since you installed the plugin, run a sweep ([Getting Started](Getting-Started#6-backfill-existing-content)). If saving a page never produces a `generating for` line, WP-Cron may not be running: the plugin sends its request from a WP-Cron event, which never fires on a site that sets `DISABLE_WP_CRON` without a system cron. The log line `queue at its N-entry limit, dropping` means the queue was full when the save arrived; the plugin does not retry, so save again or wait for the sweep.
-2. **Is the plugin configured?** Without `WPCC_SHARED_SECRET` in `wp-config.php` the plugin asks for nothing and refuses every delivery, and shows a notice in wp-admin.
+2. **Is the plugin configured?** Check **Settings → Critical CSS → Connection**. After rotating WordPress authentication salts, save the credentials again.
 3. **Is it a page the plugin covers?** Only published `post` and `page` content and the homepage get CSS. Archives, tag and category pages, other post types, the second and later pages of a latest-posts homepage and the blog index of a site with a static homepage never do, by design.
 4. **Did the render fail?** A `failed for <url>` line gives the reason: the page or one of its stylesheets could not be loaded, or the page hit a limit. See [A job fails before anything is delivered](#a-job-fails-before-anything-is-delivered).
 5. **Did the delivery fail?** Look for a `receiver attempt` warning or an error naming a status. See the table below.
@@ -19,8 +19,8 @@ When the service cannot deliver, the log shows the status WordPress returned:
 
 | Answer | Meaning | Fix |
 |---|---|---|
-| `503` `not configured` | `WPCC_SHARED_SECRET` is not defined in `wp-config.php`. | Define it ([Getting Started](Getting-Started#2-configure-wordpress)). |
-| `403` `forbidden` | The secret differs between `.env` and `wp-config.php`. | Make them identical. Watch for trailing spaces and quotes. |
+| `503` `not configured` | No usable connection. | [Configure WordPress](Getting-Started#2-configure-wordpress). |
+| `403` `forbidden` | The generator and plugin secrets differ. | Enter the same secret on both sides. |
 | `429` `too many requests` | Too many failed secret attempts from one IP, or too many authenticated deliveries in the window. The service does not retry a 4xx. | Fix a wrong secret first. Otherwise lower the pace or raise `WPCC_RECEIVER_RATE_LIMIT` ([Configuration](Configuration#wordpress-settings)). The next sweep delivers what was missed. |
 | `413` `exceed the size limit` | One of the stylesheets is over 512 KB. The response reports both sizes and the limit. | Investigate the generated size first. Use a generator that excludes the plugin's own previous `wpcc-critical-css` inline style from the input and layout; otherwise repeat generation can inflate the result. Raise `WPCC_RECEIVER_MAX_CSS_BYTES` only if genuinely necessary for the page. |
 | `400` `url and at least one of css_mobile/css_desktop are required` | The delivery carried no URL, or no CSS for either viewport. | Rare. If it repeats for one page, report it with the log lines around it. |

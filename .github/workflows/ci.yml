@@ -259,7 +259,7 @@ jobs:
           image-ref: wp-critical-css:ci
           scanners: vuln
           format: table
-          severity: CRITICAL,HIGH,MEDIUM
+          severity: CRITICAL,HIGH,MEDIUM,LOW
           ignore-unfixed: true
 
       # A build that succeeds doesn't prove the image works - Puppeteer

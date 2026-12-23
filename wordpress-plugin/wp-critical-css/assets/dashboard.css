@@ -11,7 +11,7 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 	font-variant-numeric: tabular-nums;
 }
 
-.wrap.wpcc.wpcc-first-run { max-width: 960px; }
+.wrap.wpcc.wpcc-first-run { max-width: 778px; }
 
 .wpcc header, .wpcc-actions, .wpcc-actions > div, .wpcc header form {
 	display: flex;
@@ -178,3 +178,14 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 	.wpcc .widefat td:first-child bdi { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(32vw, 550px, 100vw - 830px); }
 }
 .wpcc .widefat td:nth-child(2) a { margin-inline-start: 5px; }
+
+.wpcc-connect { max-width: 720px; margin-inline: auto; }
+.wpcc-connect label { display: block; margin-block: 18px 6px; font-weight: 600; }
+.wrap.wpcc .wpcc-connect input:is([type=url],[type=password]) { width: 100%; min-height: var(--primary); }
+.wpcc-connect .wpcc-actions { margin-block-start: 20px; gap: 12px; }
+.wpcc-connect .wpcc-actions a { margin-inline-end: auto; }
+.wpcc-tabs { flex-wrap: wrap; }
+@media (max-width: 480px) {
+	.wpcc-tabs { gap: 14px; }
+	.wpcc-connect .wpcc-actions { gap: 8px; }
+}

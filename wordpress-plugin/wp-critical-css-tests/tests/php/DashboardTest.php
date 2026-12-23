@@ -40,7 +40,6 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertSame( 'good', wpcc_health_result()['status'] );
 		$this->assertArrayHasKey( 'wpcc_generator', wpcc_health_checks( array() )['async'] );
 		ob_start();
-		wpcc_setup_guide();
 		$this->assertStringContainsString( 'options-general.php?page=wpcc', wpcc_settings_link( array() )[0] );
 		wpcc_dashboard();
 		wpcc_editor_box( get_post( $id ) );
@@ -299,5 +298,30 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		add_option( $key, '{}' );
 		wpcc_trim_activity();
 		$this->assertFalse( get_option( $key ) );
+	}
+
+	public function test_explicit_connection_override_and_configuration_fallback() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		add_filter(
+			'pre_http_request',
+			static function () {
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => '{"status":"ok","queueLength":0,"capacity":5}',
+				);
+			}
+		);
+		ob_start();
+		wpcc_connection_form();
+		$this->assertStringContainsString( 'Using wp-config.php', ob_get_clean() );
+		$url = 'https://test.example/generate';
+		$this->assertSame( 'saved', wpcc_store_connection( $url, 'example-dashboard-credential' ) );
+		$this->assertSame( $url, wpcc_connection()[0] );
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_header( 'X-WPCC-Secret', WPCC_SHARED_SECRET );
+		$this->assertSame( 403, wpcc_receiver_auth_error( $request )->get_status() );
+		delete_option( 'wpcc_connection' );
+		$this->assertSame( WPCC_GENERATOR_URL, wpcc_connection()[0] );
+		$this->assertNull( wpcc_receiver_auth_error( $request ) );
 	}
 }

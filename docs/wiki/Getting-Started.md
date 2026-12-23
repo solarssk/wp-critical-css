@@ -24,7 +24,9 @@ The service refuses to start without the first three. Never commit the real `.en
 
 ## 2. Configure WordPress
 
-Add the same secret to `wp-config.php`. This is not optional: the plugin does nothing without it.
+Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection** and enter both again.
+
+Alternatively, use `wp-config.php` with the default generator address or set `WPCC_GENERATOR_URL` alongside the secret.
 
 ```php
 define( 'WPCC_SHARED_SECRET', '<same value as SHARED_SECRET in .env>' );

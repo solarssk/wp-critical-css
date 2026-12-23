@@ -118,7 +118,7 @@ if ( ! function_exists( 'wpcc_receiver_auth_error' ) ) {
 	function wpcc_receiver_auth_error( WP_REST_Request $request ) { // NOSONAR php:S100 - WordPress Coding Standards mandate snake_case; matches every other function in this directory
 		$provided_secret = $request->get_header( 'x_wpcc_secret' );
 
-		if ( $provided_secret && hash_equals( WPCC_SHARED_SECRET, $provided_secret ) ) {
+		if ( $provided_secret && hash_equals( wpcc_connection()[1], $provided_secret ) ) {
 			return null;
 		}
 
@@ -196,7 +196,7 @@ if ( ! function_exists( 'wpcc_receiver_store_front_page_css' ) ) {
  * @return WP_REST_Response
  */
 function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each early return is a distinct validation failure with its own HTTP status/message; collapsing them into one exit point would either merge unrelated error codes or need a flag-plus-nesting rewrite, both worse than this guard-clause sequence
-	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET ) {
+	if ( ! wpcc_configured() ) {
 		return new WP_REST_Response( array( 'error' => 'not configured' ), 503 );
 	}
 

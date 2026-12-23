@@ -18,7 +18,7 @@ This is **not distributed through the WordPress.org plugin directory** - it's in
 
 = Requirements =
 
-* A `WPCC_SHARED_SECRET` constant defined in `wp-config.php` (same convention as `AUTH_KEY`/DB credentials) - the plugin fails closed (does nothing) without it, and shows an admin notice explaining why.
+* The matching generator secret, stored through the dashboard (requires PHP Sodium) or configured with `WPCC_SHARED_SECRET` in `wp-config.php`.
 * The companion `critical-css-service` container reachable from WordPress - see [docs/DEPLOYMENT.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/DEPLOYMENT.md).
 
 == Installation ==
@@ -26,7 +26,7 @@ This is **not distributed through the WordPress.org plugin directory** - it's in
 1. Download `wp-critical-css-X.Y.Z.zip` from a [GitHub Release](https://github.com/solarssk/wp-critical-css/releases).
 2. In wp-admin, go to `Plugins > Add New Plugin > Upload Plugin` and select the zip.
 3. Activate the plugin.
-4. Define `WPCC_SHARED_SECRET` in `wp-config.php` and deploy the companion service - see [docs/DEPLOYMENT.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/DEPLOYMENT.md).
+4. Deploy the companion service. Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection** and enter both again.
 
 5. Open Settings > Critical CSS, check the connection, then select a published page and choose Regenerate. A queued status confirms admission. Ready indicates that both styles are available.
 
@@ -38,7 +38,7 @@ It's a small, self-hosted companion to a specific Node/Puppeteer service (also i
 
 = What does the shared secret protect? =
 
-The REST route this plugin registers (`wpcc/v1/critical-css`) is how the companion service delivers generated CSS back to WordPress. `WPCC_SHARED_SECRET` is the sole authentication gate on that route (checked with a timing-safe comparison); see [docs/SECURITY-CONTROLS.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/SECURITY-CONTROLS.md) for the full threat model.
+The REST route this plugin registers (`wpcc/v1/critical-css`) is how the companion service delivers generated CSS back to WordPress. The configured shared secret is the sole authentication gate on that route (checked with a timing-safe comparison); see [docs/SECURITY-CONTROLS.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/SECURITY-CONTROLS.md) for the full threat model.
 
 == Changelog ==
 

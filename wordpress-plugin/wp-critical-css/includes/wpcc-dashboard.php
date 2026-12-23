@@ -30,8 +30,8 @@ function wpcc_dashboard_assets() {
 
 add_action( 'admin_menu', 'wpcc_register_dashboard' );
 
-function wpcc_probe() {
-	$response = wpcc_generator_request();
+function wpcc_probe( $candidate = null ) {
+	$response = wpcc_generator_request( null, $candidate );
 	$data     = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 	$code     = (int) wp_remote_retrieve_response_code( $response );
 	$valid    = 200 === $code && 'ok' === ( $data['status'] ?? '' )
@@ -44,7 +44,9 @@ function wpcc_probe() {
 		'capacity' => $valid ? $data['capacity'] : 0,
 		'time'     => time(),
 	);
-	set_transient( 'wpcc_probe', $result, 5 * MINUTE_IN_SECONDS );
+	if ( null === $candidate ) {
+		set_transient( 'wpcc_probe', $result, 5 * MINUTE_IN_SECONDS );
+	}
 	return $result;
 }
 
@@ -140,7 +142,7 @@ function wpcc_apply_action( $post_id, $operation ) {
 	$url    = wpcc_webhook_permalink( $post_id );
 	$prefix = wpcc_front_page_option_prefix( $url );
 	if ( 'generate' === $operation ) {
-		return defined( 'WPCC_SHARED_SECRET' ) && '' !== WPCC_SHARED_SECRET
+		return wpcc_configured()
 			&& ! get_post_meta( $post_id, '_wpcc_excluded', true ) && wpcc_queue_post( $post_id );
 	}
 	return wpcc_change_post_css( $post_id, $operation, $url, $prefix );
@@ -257,21 +259,8 @@ function wpcc_register_editor_box() {
 add_action( 'add_meta_boxes', 'wpcc_register_editor_box' );
 
 function wpcc_setup_guide() {
-	?>
-	<section class="wpcc-setup">
-		<h2><?php esc_html_e( 'Connect your generator', 'wp-critical-css' ); ?></h2>
-		<p><bdi><?php esc_html_e( 'WordPress needs a shared secret to send pages to the generator.', 'wp-critical-css' ); ?></bdi></p>
-		<ol>
-			<li><strong><?php esc_html_e( 'Start the service', 'wp-critical-css' ); ?></strong><p><bdi><?php esc_html_e( 'Start the Docker container on a network WordPress can reach.', 'wp-critical-css' ); ?></bdi></p></li>
-			<li><strong><?php esc_html_e( 'Configure WordPress', 'wp-critical-css' ); ?></strong><p><bdi><?php esc_html_e( 'In wp-config.php, set WPCC_SHARED_SECRET to the same value as SHARED_SECRET in the generator.', 'wp-critical-css' ); ?></bdi></p></li>
-			<li><strong><?php esc_html_e( 'Test a page', 'wp-critical-css' ); ?></strong><p><bdi><?php esc_html_e( 'Reload this screen, check the connection, then regenerate CSS for one page.', 'wp-critical-css' ); ?></bdi></p></li>
-		</ol>
-		<footer class="wpcc-actions">
-			<a class="button" href="<?php echo esc_url( wpcc_admin_url() ); ?>"><?php esc_html_e( 'Reload settings', 'wp-critical-css' ); ?></a>
-			<a class="button button-primary" href="https://github.com/solarssk/wp-critical-css/wiki/Getting-Started"><?php esc_html_e( 'Open setup guide', 'wp-critical-css' ); ?></a>
-		</footer>
-	</section>
-	<?php
+	wpcc_connection_notice();
+	wpcc_connection_form();
 }
 
 function wpcc_action_notice( $done ) {
@@ -290,7 +279,7 @@ function wpcc_dashboard() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
-	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET ) {
+	if ( ! wpcc_configured() ) {
 		echo '<div class="wrap wpcc wpcc-first-run"><header><h1><bdi dir="ltr">WP Critical CSS</bdi></h1></header><hr class="wp-header-end">';
 		wpcc_setup_guide();
 		echo '</div>';
@@ -299,7 +288,7 @@ function wpcc_dashboard() {
 	list( $page_num, $search, $selected, $done ) = wpcc_table_filters();
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab.
-	$log      = isset( $_GET['tab'] ) && 'activity' === $_GET['tab'];
+	$tab      = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 	$probe    = get_transient( 'wpcc_probe' );
 	$endpoint = admin_url( 'admin-post.php' );
 	$summary  = wpcc_status_summary( $probe );
@@ -313,8 +302,14 @@ function wpcc_dashboard() {
 		</header>
 		<hr class="wp-header-end">
 		<?php
-		wpcc_tabs( $log );
-		if ( $log ) {
+		wpcc_tabs( $tab );
+		wpcc_connection_notice();
+		if ( 'connection' === $tab && wpcc_can_connect() ) {
+			wpcc_connection_form();
+			echo '</div>';
+			return;
+		}
+		if ( 'activity' === $tab ) {
 			wpcc_activity( $page_num, $search );
 			echo '</div>';
 			return;

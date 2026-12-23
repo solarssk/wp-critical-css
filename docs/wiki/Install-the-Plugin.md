@@ -1,6 +1,6 @@
 # Install the Plugin
 
-The plugin is a normal, installable WordPress plugin. Installing the zip needs no file access to the server; defining the secret in `wp-config.php` does.
+You can install and configure the plugin entirely in wp-admin.
 
 ## Install
 
@@ -8,7 +8,7 @@ The plugin is a normal, installable WordPress plugin. Installing the zip needs n
 2. In wp-admin go to **Plugins > Add New Plugin > Upload Plugin**, choose the zip and click **Install Now**.
 3. Click **Activate**.
 
-Until `WPCC_SHARED_SECRET` is defined in `wp-config.php`, an admin notice says "WP Critical CSS is active but not configured". That is harmless: until the secret is set the plugin sends no requests and refuses deliveries. See [Getting Started](Getting-Started#2-configure-wordpress).
+Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection** and enter both again.
 
 ## What the plugin does
 
@@ -16,7 +16,7 @@ Until `WPCC_SHARED_SECRET` is defined in `wp-config.php`, an admin notice says "
 - Exposes the REST route `/wp-json/wpcc/v1/critical-css`, where the service delivers its result.
 - Inlines the stored CSS into the page and defers the page's stylesheets.
 
-The plugin has no PHP dependencies. Manage generation and delivery in **Settings → Critical CSS**. Set the service URL and shared secret in `wp-config.php` ([Configuration](Configuration#wordpress-settings)).
+Until configured, WordPress sends no generation requests and rejects deliveries. See [Configuration](Configuration#wordpress-settings) for file-based settings and credential storage.
 
 ## Verify the download (optional)
 
@@ -57,7 +57,7 @@ GitHub Artifact Attestations provides signed build provenance for the container 
 
 On upgrade from 0.2.x, the plugin automatically tracks pending WordPress cron jobs at their original scheduled times. You do not need to resave posts or enable sitemap sweeps.
 
-Open **Settings → Critical CSS** with an administrator account or use the Settings link beside the activated plugin. Before you set the secret, this screen shows the setup steps. Reload it after saving the configuration.
+Open **Settings → Critical CSS** with an administrator account or use the Settings link beside the activated plugin. The first visit shows the connection form unless file settings are already active.
 
 The setup guide and dashboard are centered in the space beside the admin menu. On small screens the settings stack in one column and buttons have larger touch targets. Action buttons follow the WordPress reading direction. They appear on the right in left-to-right interfaces and on the left in right-to-left interfaces.
 
