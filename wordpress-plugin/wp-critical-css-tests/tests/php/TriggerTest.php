@@ -151,8 +151,8 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 					'args' => $args,
 				);
 				return array(
-					'response' => array( 'code' => 200 ),
-					'body'     => '',
+					'response' => array( 'code' => 202 ),
+					'body'     => '{"status":"queued"}',
 				);
 			},
 			10,
@@ -165,7 +165,9 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 		$this->assertNotNull( $captured );
 		$this->assertSame( WPCC_GENERATOR_URL, $captured['url'] );
 		$this->assertSame( WPCC_SHARED_SECRET, $captured['args']['headers']['X-WPCC-Secret'] );
-		$this->assertFalse( $captured['args']['blocking'] );
+		$this->assertTrue( $captured['args']['blocking'] );
+		$this->assertSame( 0, $captured['args']['redirection'] );
+		$this->assertSame( 'queued', get_post_meta( $post_id, '_wpcc_state', true ) );
 
 		$body = json_decode( $captured['args']['body'], true );
 		$this->assertSame( get_permalink( $post_id ), $body['url'] );

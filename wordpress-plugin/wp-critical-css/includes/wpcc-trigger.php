@@ -17,7 +17,7 @@ if ( ! defined( 'WPCC_GENERATOR_URL' ) ) {
 }
 
 add_action( 'save_post', 'wpcc_schedule_notify', 20, 3 );
-add_action( 'wpcc_dispatch_webhook', 'wpcc_send_webhook' );
+add_action( 'wpcc_dispatch_webhook', 'wpcc_send_webhook', 10, 2 );
 
 if ( ! function_exists( 'wpcc_schedule_notify' ) ) {
 	/**
@@ -44,7 +44,7 @@ if ( ! function_exists( 'wpcc_schedule_notify' ) ) {
 		}
 
 		if ( ! wp_next_scheduled( 'wpcc_dispatch_webhook', array( $post_id ) ) ) {
-			wp_schedule_single_event( time(), 'wpcc_dispatch_webhook', array( $post_id ) );
+			wpcc_queue_post( $post_id );
 		}
 	}
 }
@@ -82,36 +82,86 @@ if ( ! function_exists( 'wpcc_webhook_permalink' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wpcc_send_webhook' ) ) {
-	/**
-	 * Runs on a separate WP-Cron-spawned request, never on the editor's own save/publish request.
-	 *
-	 * A direct wp_remote_post() call from save_post with 'blocking' => false is NOT actually non-blocking under the cURL transport WordPress uses by default: curl_exec() runs synchronously regardless of the 'blocking' option - that option only skips reading/parsing the response afterward, it does not skip the connect+request itself. With a short 'timeout', a target that's slow-to-connect or unreachable (e.g. before the generator container is deployed) can hold the user's actual Publish/Update click for the full timeout. Scheduling a WP-Cron event instead (a cheap options-table write, no network I/O) and making the real call from a separate WP-Cron-spawned request is the standard, correct WordPress pattern for "notify something slow without blocking the editor".
-	 *
-	 * @param int $post_id
-	 */
-	function wpcc_send_webhook( $post_id ) {
-		if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET ) {
-			return;
-		}
-
-		$permalink = wpcc_webhook_permalink( $post_id );
-
-		if ( ! $permalink ) {
-			return;
-		}
-
-		wp_remote_post(
-			WPCC_GENERATOR_URL,
-			array(
-				'timeout'  => 3,
-				'blocking' => false,
-				'headers'  => array(
-					'Content-Type'  => 'application/json',
-					'X-WPCC-Secret' => WPCC_SHARED_SECRET,
-				),
-				'body'     => wp_json_encode( array( 'url' => $permalink ) ),
-			)
-		);
+function wpcc_queue_post( $post_id, $attempt = 0 ) {
+	$args = $attempt ? array( $post_id, $attempt ) : array( $post_id );
+	$when = time() + ( $attempt ? 30 * $attempt : 0 );
+	if ( ! wp_next_scheduled( 'wpcc_dispatch_webhook', $args ) && ! wp_schedule_single_event( $when, 'wpcc_dispatch_webhook', $args ) ) {
+		update_post_meta( $post_id, '_wpcc_state', 'failed' );
+		return false;
 	}
+	update_post_meta( $post_id, '_wpcc_state', $attempt ? 'retry' : 'scheduled' );
+	update_post_meta( $post_id, '_wpcc_requested', time() );
+	return true;
+}
+
+// The destination is trusted configuration, never a URL supplied by an editor.
+function wpcc_generator_request( $payload = null ) {
+	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET ) {
+		return new WP_Error( 'wpcc_unconfigured' );
+	}
+	$url = WPCC_GENERATOR_URL;
+	if ( null === $payload ) {
+		$url = preg_replace( '~/generate/?$~', '/status', $url, 1, $count );
+		if ( ! $count ) {
+			return new WP_Error( 'wpcc_endpoint' );
+		}
+	}
+	return wp_remote_post(
+		$url,
+		array(
+			'timeout'             => 3,
+			'blocking'            => true,
+			'redirection'         => 0,
+			'limit_response_size' => 4096,
+			'headers'             => array(
+				'Content-Type'  => 'application/json',
+				'X-WPCC-Secret' => WPCC_SHARED_SECRET,
+			),
+			'body'                => wp_json_encode( $payload ?? array() ),
+		)
+	);
+}
+
+function wpcc_send_webhook( $post_id, $attempt = 0 ) {
+	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET || ! wpcc_receiver_post_is_eligible( $post_id ) ) {
+		return;
+	}
+	if ( $attempt && 'retry' !== get_post_meta( $post_id, '_wpcc_state', true ) ) {
+		return;
+	}
+	$permalink = wpcc_webhook_permalink( $post_id );
+	if ( ! $permalink ) {
+		update_post_meta( $post_id, '_wpcc_state', 'failed' );
+		return;
+	}
+
+	// Only the cron worker waits for admission. A fast delivery can precede this response.
+	update_post_meta( $post_id, '_wpcc_state', 'sending' );
+	$response = wpcc_generator_request( array( 'url' => $permalink ) );
+	$code     = (int) wp_remote_retrieve_response_code( $response );
+	$data     = json_decode( wp_remote_retrieve_body( $response ), true );
+	if ( 'sending' !== get_post_meta( $post_id, '_wpcc_state', true ) ) {
+		return;
+	}
+	update_post_meta( $post_id, '_wpcc_http_code', $code );
+	if ( 202 === $code && in_array( $data['status'] ?? '', array( 'queued', 'already queued' ), true ) ) {
+		update_post_meta( $post_id, '_wpcc_state', 'queued', 'sending' );
+	} elseif ( $attempt < 2 && ( ! $code || 429 === $code || $code >= 500 ) ) {
+		wpcc_queue_post( $post_id, $attempt + 1 );
+	} else {
+		update_post_meta( $post_id, '_wpcc_state', 'failed', 'sending' );
+	}
+}
+
+function wpcc_delivery_complete( $target, $mobile, $desktop ) {
+	$partial = '' === $mobile || '' === $desktop;
+	if ( is_string( $target ) ) {
+		update_option( $target . 'partial', (int) $partial, false );
+	} else {
+		update_post_meta( $target, '_wpcc_partial', (int) $partial );
+		delete_post_meta( $target, '_wpcc_state' );
+		delete_post_meta( $target, '_wpcc_http_code' );
+	}
+	update_option( 'wpcc_last_delivery', time(), false );
+	do_action( 'wpcc_css_stored', $target );
 }

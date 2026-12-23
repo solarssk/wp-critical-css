@@ -34,11 +34,13 @@ if ( ! function_exists( 'wpcc_inline_critical_css' ) ) {
 			if ( '' === $prefix ) {
 				return;
 			}
+			$partial = get_option( $prefix . 'partial', false );
 			$mobile  = wpcc_sanitize_css( get_option( $prefix . 'mobile', '' ) );
 			$desktop = wpcc_sanitize_css( get_option( $prefix . 'desktop', '' ) );
 			$plan    = get_option( $prefix . 'shared_plan', null );
 		} elseif ( is_singular() ) {
 			$post_id = get_queried_object_id();
+			$partial = get_post_meta( $post_id, '_wpcc_partial', true );
 			$mobile  = wpcc_sanitize_css( get_post_meta( $post_id, '_wpcc_critical_css_mobile', true ) );
 			$desktop = wpcc_sanitize_css( get_post_meta( $post_id, '_wpcc_critical_css_desktop', true ) );
 			$plan    = get_post_meta( $post_id, '_wpcc_critical_css_shared_plan', true );
@@ -67,7 +69,8 @@ if ( ! function_exists( 'wpcc_inline_critical_css' ) ) {
 		echo '</style>';
 
 		// Signal to the style_loader_tag filter below that it's safe to defer on THIS request - we have a critical-CSS safety net in place.
-		$GLOBALS['wpcc_critical_css_active'] = true;
+		// Keep normal blocking styles for partial deliveries, including mixed generations.
+		$GLOBALS['wpcc_critical_css_active'] = ! $partial && '' !== $mobile && '' !== $desktop;
 	}
 }
 

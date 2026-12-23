@@ -169,3 +169,7 @@ Deactivate (or delete) the plugin from `Plugins` in wp-admin and remove the
 container (`docker compose down`; a merely stopped one comes back after a reboot
 with `restart: always`). Nothing else depends on this pipeline - stylesheets simply go
 back to loading render-blocking, exactly as before it existed.
+
+### Queue admission and delivery
+
+The authenticated POST /status reports queue utilisation without rendering. WordPress distinguishes cron scheduling, retries, queue admission and receiver writes. Neither direction follows redirects with the shared header. The callback wpcc_css_stored runs after storage, with an integer post ID or a front-page option prefix. Partial writes preserve the other viewport for compatibility but do not enable stylesheet deferral.

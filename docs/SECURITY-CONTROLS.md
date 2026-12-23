@@ -208,3 +208,7 @@ The Scorecard publishing job uses its default `GITHUB_TOKEN` with `Contents: rea
 ### Plugin build provenance
 
 From 0.2.11, the plugin publisher registers a signed SLSA provenance attestation for the zip with GitHub, verifies it against the zip digest, this workflow, its source commit/ref and a GitHub-hosted runner, then attaches the full Sigstore bundle (`.zip.attestation.json`) and its signed DSSE envelope (`.zip.intoto.jsonl`) to the release. A checkout at a different commit from the workflow revision is refused for provenance. Verification assets from a previous publication attempt are removed after the new zip is uploaded because the zip is not byte-reproducible. Signing and provenance remain best effort: failures produce warnings and a run summary, and release completion alone does not prove either is present. Instructions for consumers are in [DEPLOYMENT.md](DEPLOYMENT.md#5-install-the-plugin).
+
+### Generator diagnostics
+
+POST /status uses the same constant-time shared credential check as generation. It returns aggregate queue state only. Use final endpoint URLs in both directions. The WordPress HTTP client disables redirects and the delivery client treats redirects as terminal responses.

@@ -138,6 +138,7 @@ async function postToReceiverWithRetry(body) {
 	for (let attempt = 1; attempt <= RECEIVER_MAX_ATTEMPTS; attempt++) {
 		try {
 			const res = await fetch(WP_RECEIVER_URL, {
+				redirect: 'manual', // Never forward the shared credential to a redirect target.
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
@@ -425,6 +426,14 @@ app.use(express.json());
 
 app.get('/health', (req, res) => {
 	res.json({ status: 'ok', queueLength: queue.length, queueFull: queue.length >= MAX_QUEUE_LENGTH, processing: queue.processing });
+});
+
+app.post('/status', (req, res) => {
+	if (!isValidSecret(req.get('X-WPCC-Secret'), SHARED_SECRET)) {
+		return res.status(403).json({ error: 'forbidden' });
+	}
+	res.set('Cache-Control', 'no-store');
+	res.json({ status: 'ok', queueLength: queue.length, capacity: MAX_QUEUE_LENGTH, processing: queue.processing });
 });
 
 app.post('/generate', (req, res) => {
