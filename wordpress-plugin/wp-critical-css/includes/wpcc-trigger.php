@@ -16,8 +16,43 @@ if ( ! defined( 'WPCC_GENERATOR_URL' ) ) {
 	define( 'WPCC_GENERATOR_URL', 'http://critical-css-service:3939/generate' ); // NOSONAR php:S5332 - internal Docker-network call by design, see comment above
 }
 
+// Run before WP-Cron consumes due events, including on an in-place plugin update.
+add_action( 'init', 'wpcc_migrate_cron', 1 );
 add_action( 'save_post', 'wpcc_schedule_notify', 20, 3 );
 add_action( 'wpcc_dispatch_webhook', 'wpcc_send_webhook', 10, 3 );
+
+function wpcc_migrate_cron() {
+	if ( get_option( 'wpcc_cron_tracked' ) ) {
+		return;
+	}
+	// Keep the original timestamps and arguments. Only the upgrade snapshot
+	// can authorize a one-argument dispatch, never the webhook handler.
+	foreach ( (array) get_option( 'cron', array() ) as $hooks ) {
+		foreach ( (array) ( $hooks['wpcc_dispatch_webhook'] ?? array() ) as $event ) {
+			wpcc_track_pending_event( $event['args'] ?? array() );
+		}
+	}
+	update_option( 'wpcc_cron_tracked', 1, true );
+}
+
+function wpcc_track_pending_event( $args ) {
+	if ( ! is_array( $args ) || 1 !== count( $args ) || empty( $args[0] ) ) {
+		return;
+	}
+	$id = absint( $args[0] );
+	if ( ! $id || metadata_exists( 'post', $id, '_wpcc_requested' ) || ! wpcc_receiver_post_is_eligible( $id ) ) {
+		return;
+	}
+	$token = $id . '.' . wp_generate_uuid4();
+	if ( add_post_meta( $id, '_wpcc_state', 'legacy:' . $token, true ) ) {
+		add_post_meta( $id, '_wpcc_requested', time(), true );
+	}
+}
+
+function wpcc_pending_args( $id ) {
+	list( $phase, $token ) = wpcc_job( $id );
+	return 'legacy' === $phase ? array( $id ) : array( $id, 0, $token );
+}
 
 if ( ! function_exists( 'wpcc_schedule_notify' ) ) {
 	/**
@@ -43,7 +78,7 @@ if ( ! function_exists( 'wpcc_schedule_notify' ) ) {
 			return;
 		}
 
-		if ( ! wp_next_scheduled( 'wpcc_dispatch_webhook', array( $post_id ) ) ) {
+		if ( ! wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post_id ) ) ) {
 			wpcc_queue_post( $post_id );
 		}
 	}
@@ -84,6 +119,9 @@ if ( ! function_exists( 'wpcc_webhook_permalink' ) ) {
 
 function wpcc_cancel_events( $id, $token ) {
 	wp_clear_scheduled_hook( 'wpcc_dispatch_webhook', array( $id ) );
+	if ( $token ) {
+		wp_clear_scheduled_hook( 'wpcc_dispatch_webhook', array( $id, 0, $token ) );
+	}
 	foreach ( array( 1, 2 ) as $attempt ) {
 		wp_clear_scheduled_hook( 'wpcc_dispatch_webhook', array( $id, $attempt ) );
 		if ( $token ) {
@@ -124,7 +162,7 @@ function wpcc_queue_post( $post_id ) {
 }
 
 function wpcc_schedule_attempt( $id, $attempt, $token ) {
-	$args  = $attempt ? array( $id, $attempt, $token ) : array( $id );
+	$args  = array( $id, $attempt, $token );
 	$phase = $attempt ? 'retry' : 'scheduled';
 	if ( ! wp_schedule_single_event( time() + 30 * $attempt, 'wpcc_dispatch_webhook', $args ) ) {
 		if ( wpcc_transition( $id, $token, $phase, 'failed' ) ) {
@@ -166,13 +204,20 @@ function wpcc_generator_request( $payload = null ) {
 	);
 }
 
+function wpcc_matches_dispatch( $phase, $token, $attempt, $expected ) {
+	if ( ! $expected ) {
+		return ! $attempt && 'legacy' === $phase && '' !== $token;
+	}
+	$required = $attempt ? 'retry' : 'scheduled';
+	return $required === $phase && $token === $expected;
+}
+
 function wpcc_send_webhook( $post_id, $attempt = 0, $expected = '' ) {
 	if ( ! defined( 'WPCC_SHARED_SECRET' ) || '' === WPCC_SHARED_SECRET || ! wpcc_receiver_post_is_eligible( $post_id ) || get_post_meta( $post_id, '_wpcc_excluded', true ) ) {
 		return;
 	}
 	list( $phase, $token ) = wpcc_job( $post_id );
-	$matches               = $attempt ? $expected && $token === $expected && 'retry' === $phase : 'scheduled' === $phase;
-	if ( ! $matches || ! wpcc_transition( $post_id, $token, $phase, 'sending' ) ) {
+	if ( ! wpcc_matches_dispatch( $phase, $token, $attempt, $expected ) || ! wpcc_transition( $post_id, $token, $phase, 'sending' ) ) {
 		return;
 	}
 	$permalink = wpcc_webhook_permalink( $post_id );

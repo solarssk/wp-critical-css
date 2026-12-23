@@ -47,6 +47,7 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		// to wpcc_schedule_notify), so this asserts against its real effect
 		// rather than calling the function a second time.
 		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $post_id ) ) );
+		$this->assertFalse( metadata_exists( 'post', $post_id, '_wpcc_state' ) );
 	}
 
 	public function test_admin_notice_is_shown_for_a_user_who_can_activate_plugins() {

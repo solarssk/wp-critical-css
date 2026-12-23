@@ -95,7 +95,8 @@ function wpcc_post_snapshot( $post_id ) {
 	$desktop = strlen( (string) $read( 'desktop' ) );
 	$stamp   = (int) $read( 'generated_at' );
 	$partial = $prefix ? get_option( $prefix . 'partial' ) : get_post_meta( $post_id, '_wpcc_partial', true );
-	$state   = wpcc_job( $post_id )[0];
+	$phase   = wpcc_job( $post_id )[0];
+	$state   = 'legacy' === $phase ? 'scheduled' : $phase;
 	$asked   = (int) get_post_meta( $post_id, '_wpcc_requested', true );
 	if ( get_post_meta( $post_id, '_wpcc_excluded', true ) ) {
 		$state = 'excluded';

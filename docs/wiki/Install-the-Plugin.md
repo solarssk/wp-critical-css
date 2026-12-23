@@ -55,6 +55,8 @@ GitHub Artifact Attestations provides signed build provenance for the container 
 
 ## Dashboard
 
+On upgrade from 0.2.x, the plugin automatically tracks pending WordPress cron jobs at their original scheduled times. You do not need to resave posts or enable sitemap sweeps.
+
 Open **Settings → Critical CSS** with an administrator account or use the Settings link beside the activated plugin. Before you set the secret, this screen shows the setup steps. Reload it after saving the configuration.
 
 The setup guide and dashboard are centered in the space beside the admin menu. On small screens the settings stack in one column and buttons have larger touch targets. Action buttons follow the WordPress reading direction. They appear on the right in left-to-right interfaces and on the left in right-to-left interfaces.

@@ -63,7 +63,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 				return array( 'response' => array( 'code' => $code ) );
 			}
 		);
-		wpcc_send_webhook( $id );
+		wpcc_send_webhook( $id, 0, wpcc_job( $id )[1] );
 		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 1, wpcc_job( $id )[1] ) ) );
 		wpcc_send_webhook( $id, 1, wpcc_job( $id )[1] );
 		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 2, wpcc_job( $id )[1] ) ) );
@@ -71,7 +71,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertSame( 'failed', wpcc_post_snapshot( $id )['state'] );
 		$code = 403;
 		wpcc_queue_post( $id );
-		wpcc_send_webhook( $id );
+		wpcc_send_webhook( $id, 0, wpcc_job( $id )[1] );
 		$this->assertSame( 'failed', wpcc_post_snapshot( $id )['state'] );
 		$this->assertSame( 403, (int) get_post_meta( $id, '_wpcc_http_code', true ) );
 		$this->assertFalse( wpcc_probe()['ok'] );
@@ -139,7 +139,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		ob_start();
 		wpcc_inline_critical_css();
 		$this->assertSame( '', ob_get_clean() );
-		wpcc_send_webhook( $id );
+		wpcc_send_webhook( $id, 0, wpcc_job( $id )[1] );
 		$this->assertSame( '', get_post_meta( $id, '_wpcc_state', true ) );
 		wpcc_apply_action( $id, 'include' );
 		wpcc_delivery_complete( $id, 'a{}', '' );
@@ -210,7 +210,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		);
 		$this->assertNull( wpcc_process_selection( 'probe', array(), '' ) );
 		$this->assertFalse( get_transient( 'wpcc_probe' )['ok'] );
-		wpcc_send_webhook( $id );
+		wpcc_send_webhook( $id, 0, wpcc_job( $id )[1] );
 		$this->assertSame( 'retry', wpcc_post_snapshot( $id )['state'] );
 		wpcc_delivery_complete( $id, 'a{}', 'b{}' );
 		wpcc_send_webhook( $id, 1, wpcc_job( $id )[1] );
