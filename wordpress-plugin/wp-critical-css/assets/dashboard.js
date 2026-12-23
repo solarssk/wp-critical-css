@@ -1,6 +1,27 @@
 // Refresh only live data. Leave searches, settings, selections and open details alone.
 (() => {
 	const root = document.querySelector('.wrap.wpcc');
+	const edit = root?.querySelector('.wpcc-edit');
+	edit?.addEventListener('toggle', () => {
+		if (!edit.open) {
+			edit.querySelector('form').reset();
+			edit.querySelector('#wpcc-key').value = '';
+		}
+	});
+	const copy = root?.querySelector('#wpcc-copy');
+	if (copy) {
+		const report = root.querySelector('#wpcc-report');
+		copy.hidden = false;
+		copy.addEventListener('click', async () => {
+			try {
+				await navigator.clipboard.writeText(report.value);
+				copy.textContent = copy.dataset.copied;
+			} catch {
+				report.focus();
+				report.select();
+			}
+		});
+	}
 	if (!root?.querySelector('tbody')) return;
 	root.addEventListener('click', event => {
 		const trigger = event.target.closest('.wpcc-more');

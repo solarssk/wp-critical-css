@@ -47,7 +47,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '3 / 25', $html );
 		$this->assertStringContainsString( '<bdi dir="ltr">WP Critical CSS</bdi>', $html );
 		$this->assertStringContainsString( 'wpcc-actions', $html );
-		$this->assertStringContainsString( 'wpcc-options', $html );
+		$this->assertStringContainsString( 'tab=settings', $html );
 		$this->assertStringContainsString( 'wpcc_manage', $html );
 		$this->assertStringNotContainsString( WPCC_SHARED_SECRET, $html );
 		$this->assertStringNotContainsString( WPCC_GENERATOR_URL, $html );
@@ -323,5 +323,77 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		delete_option( 'wpcc_connection' );
 		$this->assertSame( WPCC_GENERATOR_URL, wpcc_connection()[0] );
 		$this->assertNull( wpcc_receiver_auth_error( $request ) );
+	}
+
+	public function test_operator_tabs_do_not_disclose_the_connection() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$views = array(
+			'settings'    => 'wpcc-options',
+			'diagnostics' => 'Scheduled jobs',
+			'help'        => 'issues/new?template=bug.yml',
+		);
+		foreach ( $views as $tab => $expected ) {
+			$_GET['tab'] = $tab;
+			ob_start();
+			wpcc_dashboard();
+			$html = ob_get_clean();
+			unset( $_GET['tab'] );
+			$this->assertStringContainsString( $expected, $html );
+			$this->assertStringNotContainsString( WPCC_SHARED_SECRET, $html );
+			$this->assertStringNotContainsString( WPCC_GENERATOR_URL, $html );
+		}
+		$this->assertStringContainsString( 'security/policy', $html );
+		$this->assertStringContainsString( 'PHP Sodium', $html );
+		$this->assertSame( 3, wpcc_choice( 'timeout', 100 ) );
+		$this->assertSame( 'all', wpcc_choice( 'scope', 'attachment' ) );
+		$this->assertSame( 0, wpcc_choice( 'delay', 9999 ) );
+	}
+
+	public function test_scheduled_scope_and_delay_leave_manual_jobs_immediate() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$flags = array(
+			'scope'   => 'page',
+			'delay'   => 120,
+			'timeout' => 5,
+		);
+		$this->assertSame( 1, wpcc_process_selection( 'settings', array(), '', $flags ) );
+		$this->assertSame( 5, wpcc_choice( 'timeout' ) );
+		$start = time();
+		$post  = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$page  = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+			)
+		);
+		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post ) ) );
+		$this->assertGreaterThanOrEqual( $start + 120, wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $page ) ) );
+		$this->assertTrue( wpcc_apply_action( $post, 'generate' ) );
+		$this->assertLessThanOrEqual( time(), wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post ) ) );
+		$this->assertGreaterThanOrEqual( 2, wpcc_cron_status()[0] );
+	}
+
+	public function test_diagnostics_distinguish_capacity_from_transport_failure() {
+		$this->assertStringContainsString( 'expire', wpcc_probe_advice( false ) );
+		$probe = array(
+			'ok'       => true,
+			'length'   => 5,
+			'capacity' => 5,
+			'code'     => 200,
+			'time'     => time(),
+		);
+		$this->assertStringContainsString( 'Queue full', wpcc_probe_advice( $probe ) );
+		$probe['length'] = 1;
+		$this->assertStringContainsString( 'verify delivery', wpcc_probe_advice( $probe ) );
+		$probe['ok']   = false;
+		$probe['code'] = 403;
+		$this->assertStringContainsString( 'Access denied', wpcc_probe_advice( $probe ) );
+		set_transient( 'wpcc_probe', $probe, 60 );
+		wp_schedule_single_event( time() - 600, 'wpcc_dispatch_webhook', array( 321, 0, 'test' ) );
+		ob_start();
+		wpcc_diagnostics();
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'Jobs are overdue', $html );
+		$this->assertStringContainsString( 'Access denied', $html );
 	}
 }

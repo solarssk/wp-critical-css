@@ -184,8 +184,17 @@ function wpcc_handle_actions() {
 	foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto' ) as $key ) {
 		$flags[ $key ] = (int) isset( $_POST[ $key ] );
 	}
-	$done = wpcc_process_selection( $operation, $ids, $handles, $flags );
-	wp_safe_redirect( null === $done ? wpcc_admin_url() : add_query_arg( 'wpcc_done', $done, wpcc_admin_url() ) );
+	$flags['scope']   = isset( $_POST['wpcc_scope'] ) ? sanitize_key( wp_unslash( $_POST['wpcc_scope'] ) ) : 'all';
+	$flags['delay']   = isset( $_POST['wpcc_delay'] ) ? absint( $_POST['wpcc_delay'] ) : 0;
+	$flags['timeout'] = isset( $_POST['wpcc_timeout'] ) ? absint( $_POST['wpcc_timeout'] ) : 3;
+	$done             = wpcc_process_selection( $operation, $ids, $handles, $flags );
+	$target           = wpcc_admin_url();
+	if ( 'settings' === $operation ) {
+		$target = add_query_arg( 'tab', 'settings', $target );
+	} elseif ( 'probe' === $operation && isset( $_POST['wpcc_diagnose'] ) ) {
+		$target = add_query_arg( 'tab', 'diagnostics', $target );
+	}
+	wp_safe_redirect( null === $done ? $target : add_query_arg( 'wpcc_done', $done, $target ) );
 	exit;
 }
 
@@ -198,6 +207,11 @@ function wpcc_stylesheet_rules() {
 
 function wpcc_save_settings( $handles, $flags ) {
 	$before = wpcc_stylesheet_rules();
+	foreach ( array( 'scope', 'delay', 'timeout' ) as $name ) {
+		if ( isset( $flags[ $name ] ) ) {
+			update_option( 'wpcc_' . $name, wpcc_choice( $name, $flags[ $name ] ) );
+		}
+	}
 	foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto' ) as $key ) {
 		update_option( 'wpcc_' . $key, $flags[ $key ] ?? 0 );
 	}
@@ -259,8 +273,15 @@ function wpcc_register_editor_box() {
 add_action( 'add_meta_boxes', 'wpcc_register_editor_box' );
 
 function wpcc_setup_guide() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only setup navigation.
+	if ( isset( $_GET['tab'] ) && 'help' === $_GET['tab'] ) {
+		echo '<p><a href="' . esc_url( wpcc_admin_url() ) . '">' . esc_html__( 'Back to setup', 'wp-critical-css' ) . '</a></p>';
+		wpcc_help();
+		return;
+	}
 	wpcc_connection_notice();
 	wpcc_connection_form();
+	echo '<p><a href="' . esc_url( add_query_arg( 'tab', 'help', wpcc_admin_url() ) ) . '">' . esc_html__( 'Help and bug reports', 'wp-critical-css' ) . '</a></p>';
 }
 
 function wpcc_action_notice( $done ) {
@@ -301,6 +322,9 @@ function wpcc_connected_dashboard() {
 		<header><h1><bdi dir="ltr">WP Critical CSS</bdi></h1>
 			<form method="post" action="<?php echo esc_url( $endpoint ); ?>">
 				<?php wpcc_form_fields(); ?>
+				<?php if ( 'diagnostics' === $tab ) : ?>
+					<input type="hidden" name="wpcc_diagnose" value="1">
+				<?php endif; ?>
 				<button class="button" name="operation" value="probe"><?php esc_html_e( 'Check connection', 'wp-critical-css' ); ?></button>
 			</form>
 		</header>
@@ -308,13 +332,7 @@ function wpcc_connected_dashboard() {
 		<?php
 		wpcc_tabs( $tab );
 		wpcc_connection_notice();
-		if ( 'connection' === $tab && wpcc_can_connect() ) {
-			wpcc_connection_form();
-			echo '</div>';
-			return;
-		}
-		if ( 'activity' === $tab ) {
-			wpcc_activity( $page_num, $search );
+		if ( wpcc_render_tab( $tab, $page_num, $search, $done ) ) {
 			echo '</div>';
 			return;
 		}
@@ -383,30 +401,7 @@ function wpcc_connected_dashboard() {
 				</footer>
 			</form>
 		</section>
-		<details class="wpcc-panel">
-			<summary><?php esc_html_e( 'Settings and integrations', 'wp-critical-css' ); ?></summary>
-			<form method="post" action="<?php echo esc_url( $endpoint ); ?>">
-				<?php wpcc_form_fields(); ?>
-				<div class="wpcc-options">
-					<div>
-						<?php
-						$options = array(
-							'disable_auto'  => __( 'Pause generation on publish and update', 'wp-critical-css' ),
-							'disable_defer' => __( 'Keep stylesheets blocking', 'wp-critical-css' ),
-							'disable_purge' => __( 'Disable automatic WP Rocket cache clearing', 'wp-critical-css' ),
-						);
-						foreach ( $options as $key => $label ) :
-							?>
-							<p><label><input type="checkbox" name="<?php echo esc_attr( $key ); ?>" <?php checked( get_option( 'wpcc_' . $key ), 1 ); ?>><?php echo esc_html( $label ); ?></label></p>
-						<?php endforeach; ?>
-					</div>
-					<p><label><?php esc_html_e( 'Stylesheet handles to keep blocking (comma-separated)', 'wp-critical-css' ); ?><br>
-						<input type="text" dir="ltr" class="regular-text" name="wpcc_handles" value="<?php echo esc_attr( implode( ', ', (array) get_option( 'wpcc_blocking_handles', array() ) ) ); ?>">
-					</label></p>
-				</div>
-				<footer class="wpcc-actions"><button class="button button-primary" name="operation" value="settings"><?php esc_html_e( 'Save settings', 'wp-critical-css' ); ?></button></footer>
-			</form>
-		</details>
+
 	</div>
 	<?php
 }

@@ -49,5 +49,6 @@ if ( ! function_exists( 'wpcc_admin_notice_missing_secret' ) ) {
 add_action( 'admin_notices', 'wpcc_admin_notice_missing_secret' );
 
 require_once __DIR__ . '/includes/wpcc-activity.php';
+require_once __DIR__ . '/includes/wpcc-settings.php';
 require_once __DIR__ . '/includes/wpcc-dashboard.php';
 add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'wpcc_settings_link' );

@@ -74,12 +74,13 @@ if ( ! function_exists( 'wpcc_schedule_notify' ) ) {
 			return;
 		}
 
-		if ( ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+		$scope = wpcc_choice( 'scope' );
+		if ( ! in_array( $post->post_type, array( 'post', 'page' ), true ) || ( 'all' !== $scope && $scope !== $post->post_type ) ) {
 			return;
 		}
 
 		if ( ! wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $post_id ) ) ) {
-			wpcc_queue_post( $post_id );
+			wpcc_queue_post( $post_id, wpcc_choice( 'delay' ) );
 		}
 	}
 }
@@ -152,19 +153,19 @@ function wpcc_transition( $id, $token, $from, $to ) {
 	return (bool) $changed;
 }
 
-function wpcc_queue_post( $post_id ) {
+function wpcc_queue_post( $post_id, $delay = 0 ) {
 	$token = $post_id . '.' . wp_generate_uuid4();
 	wpcc_cancel_events( $post_id, wpcc_job( $post_id )[1] );
 	update_post_meta( $post_id, '_wpcc_state', 'scheduled:' . $token );
 	update_post_meta( $post_id, '_wpcc_requested', time() );
 	delete_post_meta( $post_id, '_wpcc_http_code' );
-	return wpcc_schedule_attempt( $post_id, 0, $token );
+	return wpcc_schedule_attempt( $post_id, 0, $token, $delay );
 }
 
-function wpcc_schedule_attempt( $id, $attempt, $token ) {
+function wpcc_schedule_attempt( $id, $attempt, $token, $delay = 0 ) {
 	$args  = array( $id, $attempt, $token );
 	$phase = $attempt ? 'retry' : 'scheduled';
-	if ( ! wp_schedule_single_event( time() + 30 * $attempt, 'wpcc_dispatch_webhook', $args ) ) {
+	if ( ! wp_schedule_single_event( time() + $delay + 30 * $attempt, 'wpcc_dispatch_webhook', $args ) ) {
 		if ( wpcc_transition( $id, $token, $phase, 'failed' ) ) {
 			wpcc_event( $id, 'failed', 'CRON' );
 		}
@@ -191,7 +192,7 @@ function wpcc_generator_request( $payload = null, $connection = null ) {
 	return wp_remote_post(
 		$url,
 		array(
-			'timeout'             => 3,
+			'timeout'             => wpcc_choice( 'timeout' ),
 			'blocking'            => true,
 			'redirection'         => 0,
 			'limit_response_size' => 4096,

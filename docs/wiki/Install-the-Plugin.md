@@ -59,11 +59,21 @@ On upgrade from 0.2.x, the plugin automatically tracks pending WordPress cron jo
 
 Open **Settings → Critical CSS** with an administrator account or use the Settings link beside the activated plugin. The first visit shows the connection form unless file settings are already active.
 
-Setup, Overview, Activity log and Connection share the same width and margins beside the admin menu. The URL and secret appear side by side when space allows. On small screens the settings stack in one column and buttons have larger touch targets. Action buttons follow the WordPress reading direction. They appear on the right in left-to-right interfaces and on the left in right-to-left interfaces.
+All dashboard tabs and setup share the same width and margins beside the admin menu. The URL and secret appear side by side when space allows. On small screens the settings stack in one column and buttons have larger touch targets. Action buttons follow the WordPress reading direction. They appear on the right in left-to-right interfaces and on the left in right-to-left interfaces.
 
 **Check connection** tests the configured generator using its sibling /status endpoint. The queue reading expires after five minutes. Last delivery records the most recent receiver write since installing this version. Site Health also runs this check.
 
 Select up to 15 published posts or pages and choose Regenerate, Exclude, Include or Clear stored CSS. The editor sidebar links to a preselected row. Exclusion stops automatic requests and inline output for that post. A sweep can still refresh the stored copy. Clearing is not permanent if a render is already running. A partial result keeps regular stylesheets blocking. No confirmation means the request is over an hour old without a matching delivery.
+
+## Settings and diagnostics
+
+**Settings** controls automatic requests after a save. Limit them to posts or pages, or keep both (default). Start immediately by default or delay by 30 seconds, 2 minutes or 5 minutes to allow cache refresh. The first pending job keeps its schedule across repeated saves. Manual regeneration and sweeps ignore the automatic scope and delay. The response timeout for connection checks and queue admission is 3 seconds by default, with 5 and 10 seconds available. It does not change rendering time.
+
+Use **Connection → Edit connection** to replace the URL and secret. Closing the editor discards unsaved input when JavaScript is enabled. The existing secret is never sent to the browser.
+
+Open **Diagnostics** and run **Check connection**. Compare the generator queue with pending WordPress dispatches and retries. A job more than five minutes late warrants checking WP-Cron. If page-triggered cron is disabled, verify your external runner. A successful status check does not verify return delivery. Regenerate a page and check the last delivery time and Activity log. Diagnostics also shows receiver limits and detected integrations.
+
+**Help** links to the GitHub bug template, existing issues, documentation and private reporting instructions. Review the environment summary before copying. It contains versions and integration availability only. If clipboard access is unavailable, copy the selected text manually. No report is sent by the plugin.
 
 The settings let you pause save-triggered generation, keep stylesheets blocking for strict CSP, or disable automatic WP Rocket cache clearing. To keep specific styles blocking, enter up to 100 comma-separated WordPress stylesheet handles, such as `theme, forms`. Use the enqueue handle without the HTML ID suffix. Changing **Keep stylesheets blocking** or the set of blocking handles clears the WP Rocket page cache for the site once. Saving unchanged rules does not clear it. If automatic clearing is disabled or unavailable, the dashboard prompts you to clear the page cache manually. Clear any separate CDN cache of HTML as well. Elementor document saves use the same cron hook. WPML language codes appear next to titles. The list covers published posts and pages, not an index of latest posts without a page ID.
 

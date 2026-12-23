@@ -28,7 +28,7 @@ This is **not distributed through the WordPress.org plugin directory** - it's in
 3. Activate the plugin.
 4. Deploy the companion service. Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection** and enter both again.
 
-5. Open Settings > Critical CSS, check the connection, then select a published page and choose Regenerate. A queued status confirms admission. Ready indicates that both styles are available.
+5. Open Settings > Critical CSS, check the connection, then select a published page and choose Regenerate. Use Settings to tune automatic requests, Diagnostics to inspect scheduling and delivery, and Help to review an environment summary before reporting a bug. A queued status confirms admission. Ready indicates that both styles are available.
 
 == Frequently Asked Questions ==
 

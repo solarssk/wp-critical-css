@@ -10,6 +10,7 @@ All notable changes to this project are documented here. Format based on
 - Set or change the generator URL and secret under **Connection** without editing PHP. WordPress tests the pair before saving it encrypted. Existing file settings continue to work until overridden.
 - Open **Settings → Critical CSS** for setup, a connection check, queue usage, the last delivery time and per-page mobile and desktop CSS sizes. Search published posts and pages, regenerate a selection, clear CSS or exclude pages. The editor and Site Health also show status.
 - Use **Activity log** to filter by page or event, inspect render failures and retry a page. The log shows render times and a success rate for the past 24 hours, limited to the latest 500 events. History expires after seven days.
+- Choose which content to generate on save, delay requests for cache refresh and adjust the response timeout. Inspect overdue jobs, receiver limits and integrations in **Diagnostics**. Open **Help** to review a shareable environment summary or report a bug on GitHub.
 - Pause automatic generation, keep all stylesheets blocking or exempt specific handles. Elementor saves now schedule generation. WP Rocket can clear individual cached pages after delivery and refresh the site cache when global stylesheet rules change.
 
 ### Security

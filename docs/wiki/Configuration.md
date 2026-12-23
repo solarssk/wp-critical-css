@@ -30,7 +30,7 @@ These are baked into the image. Leave them alone unless you know why.
 
 ## WordPress settings
 
-Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection** and enter both again.
+Once the generator is running and the plugin is active, open **Settings → Critical CSS**. Enter the final URL ending in `/generate` and the matching `SHARED_SECRET`, then choose **Test and save**. To change either value later, open **Connection → Edit connection** and enter both again. See [Settings and diagnostics](Install-the-Plugin#settings-and-diagnostics) for automatic request scope, scheduling delay and response timeout.
 
 The form requires an administrator (network administrator on multisite) and PHP Sodium. Use HTTPS. HTTP is accepted for single-label Docker names or private IPv4 addresses on trusted networks. Use 16–512 printable ASCII characters without spaces. WordPress checks the sibling `/status` endpoint before saving. A failed test leaves the previous pair active. Configure the generator separately, including its receiver URL.
 

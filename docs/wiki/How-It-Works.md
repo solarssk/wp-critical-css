@@ -112,4 +112,4 @@ The full architecture notes are in the repository: [docs/ARCHITECTURE.md](https:
 
 ## Delivery status
 
-Saving a published post schedules WP-Cron. Only the cron worker waits up to three seconds for a queue acknowledgement. Network failures, HTTP 429 and server errors get two more attempts after 30 and 60 seconds, subject to cron availability. A queued job is not a completed render. A partial delivery keeps the normal stylesheets blocking until a complete pair arrives. Configure both endpoints at their final addresses because credential-bearing requests do not follow redirects.
+Saving a published post schedules WP-Cron. Only the cron worker waits for queue acknowledgement (3 seconds by default, adjustable in Settings). Network failures, HTTP 429 and server errors get two more attempts after 30 and 60 seconds, subject to cron availability. A queued job is not a completed render. A partial delivery keeps the normal stylesheets blocking until a complete pair arrives. Configure both endpoints at their final addresses because credential-bearing requests do not follow redirects.

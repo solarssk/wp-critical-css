@@ -74,9 +74,12 @@ function wpcc_tabs( $tab ) {
 	<nav class="wpcc-tabs">
 		<a href="<?php echo esc_url( wpcc_admin_url() ); ?>" aria-current="<?php echo ! $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Overview', 'wp-critical-css' ); ?></a>
 		<a href="<?php echo esc_url( add_query_arg( 'tab', 'activity', wpcc_admin_url() ) ); ?>" aria-current="<?php echo 'activity' === $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Activity log', 'wp-critical-css' ); ?></a>
+		<a href="<?php echo esc_url( add_query_arg( 'tab', 'settings', wpcc_admin_url() ) ); ?>" aria-current="<?php echo 'settings' === $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Settings', 'wp-critical-css' ); ?></a>
 		<?php if ( wpcc_can_connect() ) : ?>
 			<a href="<?php echo esc_url( add_query_arg( 'tab', 'connection', wpcc_admin_url() ) ); ?>" aria-current="<?php echo 'connection' === $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Connection', 'wp-critical-css' ); ?></a>
 		<?php endif; ?>
+		<a href="<?php echo esc_url( add_query_arg( 'tab', 'diagnostics', wpcc_admin_url() ) ); ?>" aria-current="<?php echo 'diagnostics' === $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Diagnostics', 'wp-critical-css' ); ?></a>
+		<a href="<?php echo esc_url( add_query_arg( 'tab', 'help', wpcc_admin_url() ) ); ?>" aria-current="<?php echo 'help' === $tab ? 'page' : 'false'; ?>"><?php esc_html_e( 'Help', 'wp-critical-css' ); ?></a>
 	</nav>
 	<?php
 }

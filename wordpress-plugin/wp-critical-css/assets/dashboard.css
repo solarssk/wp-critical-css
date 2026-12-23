@@ -92,24 +92,11 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 .wpcc-failed::before { background: currentColor; }
 .wpcc td small { margin-inline-start: 4px; }
 .wpcc-caption { display: none; }
-.wpcc summary { padding: 12px 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.wpcc-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 4px 16px 16px; }
-.wpcc-options p { margin: 0; }
-.wpcc-options p + p { margin-block-start: 10px; }
-.wrap.wpcc details input[type=text] { margin-block-start: 6px; width: 100%; }
-.wpcc details .wpcc-actions { border-block-start: 1px solid var(--line); }
-
 .wpcc-setup { padding: 16px 16px 0; }
-.wrap.wpcc .wpcc-setup h2 { font-size: 18px; }
 .wpcc-setup p { color: var(--muted); line-height: 1.55; margin: 6px 0 0; overflow-wrap: anywhere; }
-.wpcc-setup ol { list-style: none; margin: 18px 0 0; counter-reset: step; }
-.wpcc-setup li { padding: 14px 0; border-block-start: 1px solid var(--line); margin: 0; counter-increment: step; display: grid; grid-template-columns: 24px 1fr; column-gap: 12px; }
-.wpcc-setup li::before { content: counter(step); grid-row: span 2; font-weight: 600; font-size: 15px; color: #06738e; }
-.wpcc-setup strong { font-size: 14px; }
 .wpcc-setup .wpcc-actions { border-block-start: 1px solid var(--line); padding-block: 14px; }
 
 @media (max-width: 960px) {
-	.wpcc-options { grid-template-columns: 1fr; gap: 16px; }
 	.wpcc .widefat, .wpcc .widefat tbody { display: block; }
 	.wpcc .widefat thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 	.wpcc .widefat tr { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 5px 12px; padding: 10px 14px; border-block-end: 1px solid var(--line); }
@@ -134,7 +121,6 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 	.wrap.wpcc { --control: 44px; --primary: 44px; }
 	.wrap.wpcc :is(.button, select) { font-size: 14px; }
 	.wrap.wpcc :is(input[type=search], input[type=text]) { font-size: 16px; }
-	.wpcc summary { min-height: 44px; box-sizing: border-box; }
 }
 @media (max-width: 782px) {
 	body.settings_page_wpcc #wpcontent { padding-inline: 12px; }
@@ -146,8 +132,7 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 	.wpcc-status div:first-child, .wpcc-checked { grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between; margin: 0; }
 	.wpcc-status div + div { border: 0; padding: 0; }
 	.wpcc-status div:nth-child(3) { text-align: end; }
-	.wpcc-panel header, .wpcc-panel .wpcc-actions, .wpcc summary { padding: 12px 16px; }
-	.wpcc-setup li { column-gap: 4px; }
+	.wpcc-panel header, .wpcc-panel .wpcc-actions { padding: 12px 16px; }
 }
 
 .wpcc-tabs { display: flex; flex-wrap: wrap; gap: 24px; margin-block: 0 14px; border-block-end: 1px solid var(--line); }
@@ -182,6 +167,47 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 .wpcc-connect .wpcc-actions { margin-block-start: 20px; gap: 12px; }
 .wpcc-connect .wpcc-actions a { margin-inline-end: auto; }
 @media (max-width: 480px) {
-	.wpcc-tabs { gap: 14px; }
 	.wpcc-connect .wpcc-actions { gap: 8px; }
+}
+.wpcc-edit { margin-block-start: 14px; border-block-start: 1px solid var(--line); }
+.wpcc-edit summary { padding-block: 12px; font-size: 13px; font-weight: 600; cursor: pointer; color: #06738e; }
+.wpcc-edit summary:hover { text-decoration: underline; }
+.wpcc-connect code { overflow-wrap: anywhere; }
+.wpcc-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.wpcc-cards .wpcc-panel { margin: 0; display: flex; flex-direction: column; }
+.wpcc-cards footer { margin-block-start: auto; }
+.wpcc-heading, .wpcc-report { padding: 14px 16px; }
+.wpcc-heading { border-block-end: 1px solid var(--line); }
+.wpcc :is(.wpcc-heading, .wpcc-setting, .wpcc-report) p { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 4px 0 0; }
+.wpcc-setting, .wpcc-cards dl div { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 12px 0; margin-inline: 16px; }
+.wpcc-setting + .wpcc-setting, .wpcc-cards dl div + div { border-block-start: 1px solid #eee; }
+.wpcc :is(.wpcc-report, .wpcc-setting) label { font-weight: 600; }
+.wpcc-cards dl { margin: 0; }
+.wpcc-cards dl div { padding-block: 9px; }
+.wpcc-cards dt { color: var(--muted); }
+.wpcc-cards dd { margin: 0; font-weight: 600; text-align: end; overflow-wrap: anywhere; }
+.wpcc-options footer, .wpcc-cards footer, .wpcc-report + footer { border-block-start: 1px solid var(--line); gap: 12px; }
+.wpcc-report textarea { display: block; width: 100%; margin-block-start: 10px; padding: 10px; background: #f6f7f7; font: 13px/1.5 monospace; resize: vertical; }
+.wpcc-report + footer > a:first-child { margin-inline-end: auto; }
+.wrap.wpcc .button[hidden] { display: none; }
+.wrap.wpcc .wpcc-setting :is(select, input[type=text]) { width: 230px; flex-shrink: 0; }
+.wrap.wpcc input.wpcc-switch { appearance: none; flex: none; border: 0; border-radius: 14px; width: 36px; height: 20px; margin: 0; background: #646970; box-shadow: none; }
+.wrap.wpcc input.wpcc-switch:checked { background: #06738e; }
+.wrap.wpcc input.wpcc-switch::before { content: ""; display: block; float: none; width: 14px; height: 14px; margin: 3px; border-radius: 50%; background: white; }
+.wrap.wpcc input.wpcc-switch:checked::before { margin-inline-start: 19px; }
+.wrap.wpcc input.wpcc-switch:focus-visible { outline: 2px solid #2271b1; outline-offset: 3px; }
+@media (forced-colors: active) {
+	.wrap.wpcc input.wpcc-switch { appearance: auto; }
+	.wrap.wpcc input.wpcc-switch::before { display: none; }
+}
+@media (max-width: 900px) {
+	.wpcc-cards { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+	.wpcc-setting { flex-wrap: wrap; gap: 8px; }
+	.wpcc-setting > div { flex: 1 1 220px; }
+	.wrap.wpcc .wpcc-setting :is(select, input[type=text]) { width: 100%; }
+	.wpcc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 6px; text-align: center; }
+	.wpcc-tabs a { overflow-wrap: anywhere; }
+	.wpcc-report + footer > a:first-child { width: 100%; }
 }

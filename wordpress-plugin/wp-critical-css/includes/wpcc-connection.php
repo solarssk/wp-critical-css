@@ -121,8 +121,15 @@ function wpcc_connection_form() {
 			<p role="alert"><?php esc_html_e( 'Saved credentials cannot be read. Enter them again or remove the saved connection.', 'wp-critical-css' ); ?></p>
 		<?php elseif ( ! $stored && wpcc_configured() ) : ?>
 			<p><?php esc_html_e( 'Using wp-config.php. Saving here overrides both the URL and the shared secret for this site.', 'wp-critical-css' ); ?></p>
+		<?php elseif ( $stored ) : ?>
+			<p><?php esc_html_e( 'Shared secret saved in WordPress. Test a new connection to change the URL or secret.', 'wp-critical-css' ); ?></p>
 		<?php else : ?>
 			<p><?php esc_html_e( 'Start the generator first. WordPress tests the connection before saving any changes.', 'wp-critical-css' ); ?></p>
+		<?php endif; ?>
+		<?php if ( wpcc_configured() ) : ?>
+			<p><code dir="ltr"><?php echo esc_html( wpcc_valid_endpoint( $url ) ? $url : __( 'Custom endpoint', 'wp-critical-css' ) ); ?></code></p>
+			<details class="wpcc-edit">
+				<summary><?php esc_html_e( 'Edit connection', 'wp-critical-css' ); ?></summary>
 		<?php endif; ?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php wp_nonce_field( 'wpcc_connect' ); ?>
@@ -148,6 +155,9 @@ function wpcc_connection_form() {
 				<button class="button button-primary" type="submit"><?php esc_html_e( 'Test and save', 'wp-critical-css' ); ?></button>
 			</footer>
 		</form>
+		<?php if ( wpcc_configured() ) : ?>
+			</details>
+		<?php endif; ?>
 		<?php if ( $stored ) : ?>
 			<form method="post" id="wpcc-reset" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<?php wp_nonce_field( 'wpcc_connect', '_wpcc_reset_nonce' ); ?>
