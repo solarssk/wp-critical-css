@@ -200,7 +200,7 @@ function wpcc_save_settings( $handles, $flags ) {
 	}
 	$names = array_filter( array_map( 'trim', explode( ',', $handles ) ) );
 	update_option( 'wpcc_blocking_handles', array_slice( array_unique( $names ), 0, 100 ) );
-	if ( $before === wpcc_stylesheet_rules() ) {
+	if ( wpcc_stylesheet_rules() === $before ) {
 		return 1;
 	}
 
