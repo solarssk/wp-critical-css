@@ -127,6 +127,9 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		unset( $_GET['tab'], $_GET['wpcc_result'] );
 		$this->assertStringContainsString( 'Connection test failed', $html );
 		$this->assertStringContainsString( 'Disconnect', $html );
+		$this->assertStringContainsString( 'HTTP 200', $html );
+		$this->assertStringContainsString( '0 / 5', $html );
+		$this->assertStringContainsString( ' ms', $html );
 		$this->assertStringNotContainsString( $key, $html );
 		update_option( 'wpcc_connection', str_repeat( 'ab', 70 ) );
 		$this->assertFalse( wpcc_configured() );

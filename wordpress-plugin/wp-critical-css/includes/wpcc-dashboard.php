@@ -31,6 +31,7 @@ function wpcc_dashboard_assets() {
 add_action( 'admin_menu', 'wpcc_register_dashboard' );
 
 function wpcc_probe( $candidate = null ) {
+	$start    = microtime( true );
 	$response = wpcc_generator_request( null, $candidate );
 	$data     = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 	$code     = (int) wp_remote_retrieve_response_code( $response );
@@ -43,6 +44,7 @@ function wpcc_probe( $candidate = null ) {
 		'length'   => $valid ? $data['queueLength'] : 0,
 		'capacity' => $valid ? $data['capacity'] : 0,
 		'time'     => time(),
+		'elapsed'  => (int) round( ( microtime( true ) - $start ) * 1000 ),
 	);
 	if ( null === $candidate ) {
 		set_transient( 'wpcc_probe', $result, 5 * MINUTE_IN_SECONDS );
@@ -135,7 +137,7 @@ function wpcc_purge_url( $url ) {
 	}
 }
 
-function wpcc_apply_action( $post_id, $operation ) {
+function wpcc_apply_action( $post_id, $operation, $delay = 0 ) {
 	if ( ! wpcc_receiver_post_is_eligible( $post_id ) || ! current_user_can( 'edit_post', $post_id ) || ! current_user_can( 'manage_options' ) ) {
 		return false;
 	}
@@ -143,7 +145,7 @@ function wpcc_apply_action( $post_id, $operation ) {
 	$prefix = wpcc_front_page_option_prefix( $url );
 	if ( 'generate' === $operation ) {
 		return wpcc_configured()
-			&& ! get_post_meta( $post_id, '_wpcc_excluded', true ) && wpcc_queue_post( $post_id );
+			&& ! get_post_meta( $post_id, '_wpcc_excluded', true ) && wpcc_queue_post( $post_id, $delay );
 	}
 	return wpcc_change_post_css( $post_id, $operation, $url, $prefix );
 }
@@ -191,6 +193,8 @@ function wpcc_handle_actions() {
 	$target           = wpcc_admin_url();
 	if ( 'settings' === $operation ) {
 		$target = add_query_arg( 'tab', 'settings', $target );
+	} elseif ( 'probe' === $operation && isset( $_POST['wpcc_connection_check'] ) ) {
+		$target = add_query_arg( 'tab', 'connection', $target );
 	} elseif ( 'probe' === $operation && isset( $_POST['wpcc_diagnose'] ) ) {
 		$target = add_query_arg( 'tab', 'diagnostics', $target );
 	}
@@ -239,9 +243,10 @@ function wpcc_process_selection( $operation, $ids, $handles, $flags = array() ) 
 		$done = null;
 	} elseif ( 'settings' === $operation ) {
 		$done = wpcc_save_settings( $handles, $flags );
-	} elseif ( count( $ids ) <= 15 ) {
+	} elseif ( count( $ids ) <= 50 ) {
 		foreach ( $ids as $post_id ) {
-			$done += (int) wpcc_apply_action( $post_id, $operation );
+			// Space out large regeneration batches without delaying a single retry.
+			$done += (int) wpcc_apply_action( $post_id, $operation, 30 * intdiv( $done, 10 ) );
 		}
 	}
 	return $done;
@@ -320,13 +325,9 @@ function wpcc_connected_dashboard() {
 	?>
 	<div class="wrap wpcc">
 		<header><h1><bdi dir="ltr">WP Critical CSS</bdi></h1>
-			<form method="post" action="<?php echo esc_url( $endpoint ); ?>">
-				<?php wpcc_form_fields(); ?>
-				<?php if ( 'diagnostics' === $tab ) : ?>
-					<input type="hidden" name="wpcc_diagnose" value="1">
-				<?php endif; ?>
-				<button class="button" name="operation" value="probe"><?php esc_html_e( 'Check connection', 'wp-critical-css' ); ?></button>
-			</form>
+			<?php if ( '' === $tab || 'diagnostics' === $tab ) : ?>
+				<?php wpcc_probe_button( $tab ); ?>
+			<?php endif; ?>
 		</header>
 		<hr class="wp-header-end">
 		<?php
@@ -365,30 +366,30 @@ function wpcc_connected_dashboard() {
 		$page_url = add_query_arg( 's', rawurlencode( $search ), wpcc_admin_url() );
 		?>
 		<section class="wpcc-panel">
-			<header><h2><?php esc_html_e( 'Posts and pages', 'wp-critical-css' ); ?> · <?php echo esc_html( number_format_i18n( $list->found_posts ) ); ?></h2>
+			<header class="wpcc-toolbar">
+				<div class="wpcc-selection">
+					<label hidden><input type="checkbox" id="wpcc-all"><span class="screen-reader-text"><?php esc_html_e( 'Select all on this page', 'wp-critical-css' ); ?></span></label>
+					<h2><?php esc_html_e( 'Posts and pages', 'wp-critical-css' ); ?> <span class="wpcc-total"><?php echo esc_html( number_format_i18n( $list->found_posts ) ); ?></span></h2>
+					<span aria-live="polite" class="wpcc-count" data-label="<?php esc_attr_e( 'Selected', 'wp-critical-css' ); ?>"></span>
+				</div>
 				<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
 					<input type="hidden" name="page" value="wpcc">
 					<input type="hidden" name="rows" value="<?php echo esc_attr( $size ); ?>">
 					<input type="search" dir="auto" name="s" aria-label="<?php esc_attr_e( 'Search posts', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Search posts and pages', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
 					<button class="button"><?php esc_html_e( 'Search', 'wp-critical-css' ); ?></button>
 				</form>
+				<form class="wpcc-bulk" id="wpcc-batch" method="post" action="<?php echo esc_url( $endpoint ); ?>">
+					<?php wpcc_form_fields(); ?>
+					<select name="operation" aria-label="<?php esc_attr_e( 'Action for selected posts', 'wp-critical-css' ); ?>">
+						<option value="generate"><?php esc_html_e( 'Regenerate', 'wp-critical-css' ); ?></option>
+						<option value="exclude"><?php esc_html_e( 'Exclude', 'wp-critical-css' ); ?></option>
+						<option value="include"><?php esc_html_e( 'Include', 'wp-critical-css' ); ?></option>
+						<option value="clear"><?php esc_html_e( 'Clear stored CSS', 'wp-critical-css' ); ?></option>
+					</select>
+					<button class="button button-primary"><?php esc_html_e( 'Apply', 'wp-critical-css' ); ?></button>
+				</form>
 			</header>
-			<form method="post" action="<?php echo esc_url( $endpoint ); ?>">
-				<?php wpcc_form_fields(); ?>
-				<div class="wpcc-actions wpcc-bulk">
-					<label hidden><input type="checkbox" id="wpcc-all"> <?php esc_html_e( 'Select all on this page', 'wp-critical-css' ); ?></label>
-					<span aria-live="polite" class="wpcc-count" data-label="<?php esc_attr_e( 'Selected', 'wp-critical-css' ); ?>"></span>
-					<div>
-						<select name="operation" aria-label="<?php esc_attr_e( 'Action for selected posts', 'wp-critical-css' ); ?>">
-							<option value="generate"><?php esc_html_e( 'Regenerate', 'wp-critical-css' ); ?></option>
-							<option value="exclude"><?php esc_html_e( 'Exclude', 'wp-critical-css' ); ?></option>
-							<option value="include"><?php esc_html_e( 'Include', 'wp-critical-css' ); ?></option>
-							<option value="clear"><?php esc_html_e( 'Clear stored CSS', 'wp-critical-css' ); ?></option>
-						</select>
-						<button class="button button-primary"><?php esc_html_e( 'Apply to selection', 'wp-critical-css' ); ?></button>
-					</div>
-				</div>
-				<div class="wpcc-scroll">
+			<div class="wpcc-scroll">
 				<table class="widefat">
 					<thead><tr>
 						<th><?php esc_html_e( 'Title', 'wp-critical-css' ); ?></th>
@@ -404,8 +405,7 @@ function wpcc_connected_dashboard() {
 					<?php wpcc_dashboard_rows( $list->posts, $selected ); ?>
 					</tbody>
 				</table>
-				</div>
-			</form>
+			</div>
 			<?php wpcc_pagination( $page_num, $list->found_posts, $page_url ); ?>
 		</section>
 
@@ -425,13 +425,14 @@ function wpcc_elementor_saved( $document ) {
 add_action( 'elementor/document/after_save', 'wpcc_elementor_saved' );
 
 function wpcc_sizes( $log ) {
-	return $log ? array( 15, 25, 50 ) : array( 5, 10, 15 );
+	return $log ? array( 15, 25, 50 ) : array( 10, 15, 25, 50 );
 }
 
 function wpcc_page_size( $log = false ) {
+	$default = $log ? 15 : 25;
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination with an explicit allowlist.
-	$size = isset( $_GET['rows'] ) ? absint( $_GET['rows'] ) : 15;
-	return in_array( $size, wpcc_sizes( $log ), true ) ? $size : 15;
+	$size = isset( $_GET['rows'] ) ? absint( $_GET['rows'] ) : $default;
+	return in_array( $size, wpcc_sizes( $log ), true ) ? $size : $default;
 }
 
 function wpcc_pagination( $page_num, $count, $page_url, $log = false ) {
@@ -464,12 +465,24 @@ function wpcc_pagination( $page_num, $count, $page_url, $log = false ) {
 		</form>
 		<nav aria-label="<?php esc_attr_e( 'Pagination', 'wp-critical-css' ); ?>">
 			<?php wpcc_page_link( $url, min( $total, $page_num - 1 ), __( 'Previous', 'wp-critical-css' ) ); ?>
-			<span>
-				<?php
-				/* translators: 1: current page, 2: total pages. */
-				echo esc_html( sprintf( __( 'Page %1$s of %2$s', 'wp-critical-css' ), number_format_i18n( min( $total, $page_num ) ), number_format_i18n( $total ) ) );
-				?>
-			</span>
+			<?php if ( $total > 5 ) : ?>
+				<form class="wpcc-jump" method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
+					<?php foreach ( $filters as $key => $value ) : ?>
+						<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $value ); ?>">
+					<?php endforeach; ?>
+					<input type="hidden" name="rows" value="<?php echo esc_attr( $size ); ?>">
+					<input type="number" name="paged" aria-label="<?php esc_attr_e( 'Go to page', 'wp-critical-css' ); ?>" min="1" max="<?php echo esc_attr( $total ); ?>" value="<?php echo esc_attr( min( $page_num, $total ) ); ?>" required>
+					<span><?php echo esc_html( '/ ' . number_format_i18n( $total ) ); ?></span>
+					<button class="button"><?php esc_html_e( 'Go', 'wp-critical-css' ); ?></button>
+				</form>
+			<?php else : ?>
+				<span>
+					<?php
+					/* translators: 1: current page, 2: total pages. */
+					echo esc_html( sprintf( __( 'Page %1$s of %2$s', 'wp-critical-css' ), number_format_i18n( min( $total, $page_num ) ), number_format_i18n( $total ) ) );
+					?>
+				</span>
+			<?php endif; ?>
 			<?php wpcc_page_link( $url, $page_num < $total ? $page_num + 1 : 0, __( 'Next', 'wp-critical-css' ) ); ?>
 		</nav>
 	</footer>
@@ -522,7 +535,7 @@ function wpcc_dashboard_rows( $items, $selected ) {
 		);
 		?>
 		<tr>
-			<td><label><input type="checkbox" name="items[]" value="<?php echo esc_attr( $item->ID ); ?>" <?php checked( $selected, $item->ID ); ?>>
+			<td><label><input type="checkbox" name="items[]" form="wpcc-batch" value="<?php echo esc_attr( $item->ID ); ?>" <?php checked( $selected, $item->ID ); ?>>
 			<bdi><?php echo esc_html( '' === $item->post_title ? '#' . $item->ID : get_the_title( $item ) ); ?></bdi></label>
 			<?php echo esc_html( strtoupper( (string) $lang ) ); ?></td>
 			<td><span class="wpcc-state wpcc-<?php echo esc_attr( $row['state'] ); ?>"><?php echo esc_html( $labels[ $row['state'] ] ); ?></span>

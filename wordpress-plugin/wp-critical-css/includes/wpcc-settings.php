@@ -58,10 +58,15 @@ function wpcc_choice( $name, $value = null ) {
 	return 'scope' === $name ? $value : (int) $value;
 }
 
-function wpcc_card_title( $title, $intro ) {
+function wpcc_card_title( $title, $intro, $icon = '' ) {
 	?>
 	<div class="wpcc-heading">
-		<h2><?php echo esc_html( $title ); ?></h2>
+		<h2>
+			<?php if ( $icon ) : ?>
+				<span class="dashicons dashicons-<?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
+			<?php endif; ?>
+			<?php echo esc_html( $title ); ?>
+		</h2>
 		<p><?php echo esc_html( $intro ); ?></p>
 	</div>
 	<?php
@@ -99,7 +104,7 @@ function wpcc_settings_panel( $done ) {
 		<?php wpcc_form_fields(); ?>
 		<section class="wpcc-panel">
 			<?php
-			wpcc_card_title( __( 'Automatic generation', 'wp-critical-css' ), __( 'These rules apply to publishing and edits. Manual requests and sitemap sweeps run separately.', 'wp-critical-css' ) );
+			wpcc_card_title( __( 'Automatic generation', 'wp-critical-css' ), __( 'These rules apply to publishing and edits. Manual requests and sitemap sweeps run separately.', 'wp-critical-css' ), 'update' );
 			wpcc_setting( 'disable_auto', __( 'Pause automatic generation', 'wp-critical-css' ), __( 'Jobs already scheduled will still run.', 'wp-critical-css' ) );
 			wpcc_setting( 'scope', __( 'Content types', 'wp-critical-css' ), __( 'Exclusions set in Overview always apply to automatic requests.', 'wp-critical-css' ) );
 			wpcc_setting( 'delay', __( 'Start delay', 'wp-critical-css' ), __( 'Allow time for a page cache to refresh. Repeated saves share the first scheduled job.', 'wp-critical-css' ) );
@@ -108,7 +113,7 @@ function wpcc_settings_panel( $done ) {
 		</section>
 		<section class="wpcc-panel">
 			<?php
-			wpcc_card_title( __( 'Stylesheets and cache', 'wp-critical-css' ), __( 'After changing loading rules, clear any separate CDN cache.', 'wp-critical-css' ) );
+			wpcc_card_title( __( 'Stylesheets and cache', 'wp-critical-css' ), __( 'After changing loading rules, clear any separate CDN cache.', 'wp-critical-css' ), 'editor-code' );
 			wpcc_setting( 'disable_defer', __( 'Keep stylesheets blocking', 'wp-critical-css' ), __( 'Keep normal loading for all styles if your security policy blocks inline event handlers.', 'wp-critical-css' ) );
 			wpcc_setting( 'handles', __( 'Blocking exceptions', 'wp-critical-css' ), __( 'When deferring styles, keep these WordPress handles blocking. Separate up to 100 names with commas.', 'wp-critical-css' ) );
 			wpcc_setting( 'disable_purge', __( 'Disable WP Rocket cache clearing', 'wp-critical-css' ), __( 'Enable this if another tool clears the cache after delivery and rule changes.', 'wp-critical-css' ) );
@@ -228,7 +233,7 @@ function wpcc_help() {
 	}
 	?>
 	<section class="wpcc-panel">
-		<?php wpcc_card_title( __( 'Report a bug', 'wp-critical-css' ), __( 'Check existing issues before opening a new report on GitHub.', 'wp-critical-css' ) ); ?>
+		<?php wpcc_card_title( __( 'Report a bug', 'wp-critical-css' ), __( 'Check existing issues before opening a new report on GitHub.', 'wp-critical-css' ), 'flag' ); ?>
 		<div class="wpcc-report">
 			<label for="wpcc-report"><?php esc_html_e( 'Environment summary', 'wp-critical-css' ); ?></label>
 			<p><?php esc_html_e( 'Review before sharing. This summary excludes site URLs, secrets, page titles and logs.', 'wp-critical-css' ); ?></p>
@@ -242,14 +247,14 @@ function wpcc_help() {
 	</section>
 	<div class="wpcc-cards">
 		<section class="wpcc-panel">
-			<?php wpcc_card_title( __( 'Documentation', 'wp-critical-css' ), __( 'Check setup steps, service configuration and delivery errors.', 'wp-critical-css' ) ); ?>
+			<?php wpcc_card_title( __( 'Documentation', 'wp-critical-css' ), __( 'Check setup steps, service configuration and delivery errors.', 'wp-critical-css' ), 'book-alt' ); ?>
 			<footer class="wpcc-actions">
 				<a href="<?php echo esc_url( $repo . '/wiki/Troubleshooting' ); ?>"><?php esc_html_e( 'Troubleshooting', 'wp-critical-css' ); ?></a>
 				<a class="button" href="<?php echo esc_url( $repo . '/wiki' ); ?>"><?php esc_html_e( 'Open wiki', 'wp-critical-css' ); ?></a>
 			</footer>
 		</section>
 		<section class="wpcc-panel">
-			<?php wpcc_card_title( __( 'Security reports', 'wp-critical-css' ), __( 'Use the private reporting channel for suspected vulnerabilities. Never post credentials in public issues.', 'wp-critical-css' ) ); ?>
+			<?php wpcc_card_title( __( 'Security reports', 'wp-critical-css' ), __( 'Use the private reporting channel for suspected vulnerabilities. Never post credentials in public issues.', 'wp-critical-css' ), 'shield' ); ?>
 			<footer class="wpcc-actions"><a class="button" href="<?php echo esc_url( $repo . '/security/policy' ); ?>"><?php esc_html_e( 'Security policy', 'wp-critical-css' ); ?></a></footer>
 		</section>
 	</div>

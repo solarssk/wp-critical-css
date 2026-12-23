@@ -29,6 +29,10 @@
 		if (!all) return;
 		const rows = items();
 		const checked = rows.filter(row => row.checked).length;
+		const toolbar = all.closest('.wpcc-toolbar');
+		toolbar.querySelector('.wpcc-bulk').hidden = !checked;
+		toolbar.querySelector('form[method="get"]').hidden = Boolean(checked);
+		toolbar.classList.toggle('has-selection', checked > 0);
 		all.parentElement.hidden = !rows.length;
 		all.checked = checked > 0 && checked === rows.length;
 		all.indeterminate = checked > 0 && checked < rows.length;
@@ -58,7 +62,7 @@
 		if (!response.ok || pause()) return;
 		const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
 		if (pause()) return;
-		for (const selector of ['.wpcc-status', 'tbody', '.wpcc-pages']) {
+		for (const selector of ['.wpcc-status', '.wpcc-total', 'tbody', '.wpcc-pages']) {
 			const next = doc.querySelector('.wrap.wpcc ' + selector);
 			if (next) root.querySelector(selector)?.replaceWith(next);
 		}

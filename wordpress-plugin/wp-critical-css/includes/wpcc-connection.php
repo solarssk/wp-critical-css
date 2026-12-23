@@ -107,18 +107,58 @@ function wpcc_connection_notice() {
 	}
 }
 
-function wpcc_connection_intro( $stored, $url ) {
+function wpcc_probe_button( $tab ) {
 	?>
-	<h2><?php esc_html_e( 'Generator connection', 'wp-critical-css' ); ?></h2>
-	<?php if ( $stored && ! $url ) : ?>
-		<p role="alert"><?php esc_html_e( 'Saved credentials cannot be read. Enter them again or remove the saved connection.', 'wp-critical-css' ); ?></p>
-	<?php elseif ( ! $stored && wpcc_configured() ) : ?>
-		<p><?php esc_html_e( 'Using wp-config.php. Saving here overrides both the URL and the shared secret for this site.', 'wp-critical-css' ); ?></p>
-	<?php elseif ( $stored ) : ?>
-		<p><?php esc_html_e( 'Shared secret saved in WordPress. Test a new connection to change the URL or secret.', 'wp-critical-css' ); ?></p>
-	<?php else : ?>
-		<p><?php esc_html_e( 'Start the generator first. WordPress tests the connection before saving any changes.', 'wp-critical-css' ); ?></p>
-	<?php endif; ?>
+	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<?php wpcc_form_fields(); ?>
+		<?php if ( 'connection' === $tab ) : ?>
+			<input type="hidden" name="wpcc_connection_check" value="1">
+		<?php elseif ( 'diagnostics' === $tab ) : ?>
+			<input type="hidden" name="wpcc_diagnose" value="1">
+		<?php endif; ?>
+		<button class="button" name="operation" value="probe"><?php esc_html_e( 'Check connection', 'wp-critical-css' ); ?></button>
+	</form>
+	<?php
+}
+
+function wpcc_connection_intro( $stored, $url ) {
+	$intro = __( 'Start the generator first. WordPress tests the connection before saving any changes.', 'wp-critical-css' );
+	if ( $stored && ! $url ) {
+		$intro = __( 'Saved credentials cannot be read. Enter them again or remove the saved connection.', 'wp-critical-css' );
+	} elseif ( $stored ) {
+		$intro = __( 'WordPress stores the connection encrypted. Enter a new secret to change it.', 'wp-critical-css' );
+	} elseif ( wpcc_configured() ) {
+		$intro = __( 'Using wp-config.php. Saving here overrides both the URL and the shared secret for this site.', 'wp-critical-css' );
+	}
+	wpcc_card_title( __( 'Generator connection', 'wp-critical-css' ), $intro, 'admin-links' );
+}
+
+function wpcc_connection_status( $url ) {
+	$probe = get_transient( 'wpcc_probe' );
+	$last  = (int) get_option( 'wpcc_last_delivery' );
+	$state = __( 'Not checked', 'wp-critical-css' );
+	if ( $probe ) {
+		$state = $probe['ok'] ? __( 'Connected', 'wp-critical-css' ) : __( 'Failed', 'wp-critical-css' );
+	}
+	$rows = array(
+		__( 'Status', 'wp-critical-css' )        => $state,
+		__( 'HTTP response', 'wp-critical-css' ) => empty( $probe['code'] ) ? '—' : 'HTTP ' . $probe['code'],
+		__( 'Response time', 'wp-critical-css' ) => isset( $probe['elapsed'] ) ? $probe['elapsed'] . ' ms' : '—',
+		__( 'Queue', 'wp-critical-css' )         => ! empty( $probe['ok'] ) ? $probe['length'] . ' / ' . $probe['capacity'] : '—',
+		__( 'Checked', 'wp-critical-css' )       => $probe ? wp_date( 'Y-m-d H:i:s', $probe['time'] ) : '—',
+	);
+	?>
+	<div class="wpcc-endpoint">
+		<code dir="ltr"><?php echo esc_html( wpcc_valid_endpoint( $url ) ? $url : __( 'Custom endpoint', 'wp-critical-css' ) ); ?></code>
+		<?php wpcc_probe_button( 'connection' ); ?>
+	</div>
+	<dl class="wpcc-results">
+		<?php foreach ( $rows as $name => $value ) : ?>
+			<div><dt><?php echo esc_html( $name ); ?></dt><dd><?php echo esc_html( $value ); ?></dd></div>
+		<?php endforeach; ?>
+	</dl>
+	<p><?php echo esc_html( wpcc_probe_advice( $probe ) ); ?></p>
+	<p><strong><?php esc_html_e( 'Last delivery to this site', 'wp-critical-css' ); ?></strong> · <?php echo esc_html( $last ? wp_date( 'Y-m-d H:i:s', $last ) : __( 'No delivery recorded', 'wp-critical-css' ) ); ?></p>
 	<?php
 }
 
@@ -132,8 +172,9 @@ function wpcc_connection_form() {
 	?>
 	<section class="wpcc-setup wpcc-connect">
 		<?php wpcc_connection_intro( $stored, $url ); ?>
+		<div class="wpcc-connection-body">
 		<?php if ( wpcc_configured() ) : ?>
-			<p><code dir="ltr"><?php echo esc_html( wpcc_valid_endpoint( $url ) ? $url : __( 'Custom endpoint', 'wp-critical-css' ) ); ?></code></p>
+			<?php wpcc_connection_status( $url ); ?>
 			<details class="wpcc-edit">
 				<summary><?php esc_html_e( 'Edit connection', 'wp-critical-css' ); ?></summary>
 		<?php endif; ?>
@@ -170,6 +211,7 @@ function wpcc_connection_form() {
 				<input type="hidden" name="action" value="wpcc_connect">
 			</form>
 		<?php endif; ?>
+		</div>
 	</section>
 	<?php
 }

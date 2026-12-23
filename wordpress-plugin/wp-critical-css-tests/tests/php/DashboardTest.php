@@ -153,7 +153,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$id = self::factory()->post->create();
 		$this->assertSame( 0, wpcc_process_selection( 'settings', array(), 'theme' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 0, wpcc_process_selection( 'exclude', range( 1, 16 ), '' ) );
+		$this->assertSame( 0, wpcc_process_selection( 'exclude', range( 1, 51 ), '' ) );
 		$this->assertSame( 1, wpcc_process_selection( 'exclude', array( $id ), '' ) );
 		$this->assertSame( 1, wpcc_process_selection( 'settings', array(), 'theme, forms, theme' ) );
 		$this->assertSame( array( 'theme', 'forms' ), get_option( 'wpcc_blocking_handles' ) );
@@ -188,11 +188,21 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Clear your page cache', ob_get_clean() );
 	}
 
+	public function test_bulk_generation_spaces_out_large_selections() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		update_option( 'wpcc_disable_auto', 1 );
+		$ids   = self::factory()->post->create_many( 11, array( 'post_status' => 'publish' ) );
+		$start = time();
+		$this->assertSame( 11, wpcc_process_selection( 'generate', $ids, '' ) );
+		$this->assertLessThanOrEqual( time(), wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $ids[9] ) ) );
+		$this->assertGreaterThanOrEqual( $start + 30, wp_next_scheduled( 'wpcc_dispatch_webhook', wpcc_pending_args( $ids[10] ) ) );
+	}
+
 	public function test_pagination_keeps_search_on_the_settings_screen() {
 		ob_start();
-		wpcc_pagination( 2, 37, add_query_arg( 's', 'news', wpcc_admin_url() ) );
+		wpcc_pagination( 2, 57, add_query_arg( 's', 'news', wpcc_admin_url() ) );
 		$html = ob_get_clean();
-		$this->assertStringContainsString( '16–30 of 37', $html );
+		$this->assertStringContainsString( '26–50 of 57', $html );
 		$this->assertStringContainsString( 'Page 2 of 3', $html );
 		$this->assertStringContainsString( 'paged=1', $html );
 		$this->assertStringContainsString( 'paged=3', $html );
@@ -202,7 +212,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 
 	public function test_rows_are_bounded_by_the_bulk_limit_and_log_filter() {
 		$_GET['rows'] = '50';
-		$this->assertSame( 15, wpcc_page_size() );
+		$this->assertSame( 50, wpcc_page_size() );
 		$this->assertSame( 50, wpcc_page_size( true ) );
 		ob_start();
 		wpcc_pagination( 2, 52, add_query_arg( 'event', 'failed', wpcc_admin_url() ), true );
@@ -210,6 +220,13 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '51–52 of 52', $html );
 		$this->assertStringContainsString( 'event=failed', $html );
 		$this->assertStringContainsString( 'rows=50', $html );
+		$_GET['rows'] = '5000';
+		$this->assertSame( 25, wpcc_page_size() );
+		ob_start();
+		wpcc_pagination( 80, 5000, wpcc_admin_url() );
+		$jump = ob_get_clean();
+		$this->assertStringContainsString( 'max="200"', $jump );
+		$this->assertStringContainsString( 'value="80"', $jump );
 		$_GET['rows'] = '10';
 		$this->assertSame( 10, wpcc_page_size() );
 		$this->assertSame( 15, wpcc_page_size( true ) );
@@ -334,7 +351,11 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		);
 		ob_start();
 		wpcc_connection_form();
-		$this->assertStringContainsString( 'Using wp-config.php', ob_get_clean() );
+		$form = ob_get_clean();
+		$this->assertStringContainsString( 'Using wp-config.php', $form );
+		$this->assertStringContainsString( 'wpcc_connection_check', $form );
+		$this->assertStringContainsString( 'Last delivery to this site', $form );
+		$this->assertStringNotContainsString( WPCC_SHARED_SECRET, $form );
 		$url = 'https://test.example/generate';
 		$this->assertSame( 'saved', wpcc_store_connection( $url, 'example-dashboard-credential' ) );
 		$this->assertSame( $url, wpcc_connection()[0] );
