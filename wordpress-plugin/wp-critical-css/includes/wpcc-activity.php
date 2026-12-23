@@ -204,7 +204,11 @@ function wpcc_activity( $page_num, $search ) {
 	wpcc_activity_stats( $events );
 	?>
 	<section class="wpcc-panel wpcc-log">
-		<header><h2><?php esc_html_e( 'Activity log', 'wp-critical-css' ); ?></h2>
+		<header>
+			<div class="wpcc-log-title">
+				<h2><?php esc_html_e( 'Activity log', 'wp-critical-css' ); ?></h2>
+				<span class="wpcc-retention"><?php esc_html_e( 'Last 7 days · Up to 500 events', 'wp-critical-css' ); ?></span>
+			</div>
 			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
 				<input type="hidden" name="page" value="wpcc">
 				<input type="hidden" name="tab" value="activity">
@@ -239,7 +243,6 @@ function wpcc_activity( $page_num, $search ) {
 		</table>
 		</div>
 		<?php wpcc_pagination( $page_num, count( $rows ), $url, true ); ?>
-		<div class="wpcc-retention"><?php esc_html_e( 'Based on the latest 500 events · 7 days maximum', 'wp-critical-css' ); ?></div>
 	</section>
 	<?php
 }
