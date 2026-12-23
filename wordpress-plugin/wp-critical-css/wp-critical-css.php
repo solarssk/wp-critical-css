@@ -28,7 +28,7 @@ require_once __DIR__ . '/includes/wpcc-inject.php';
 
 if ( ! function_exists( 'wpcc_admin_notice_missing_secret' ) ) {
 	/**
-	 * The rest of this plugin already fails closed everywhere WPCC_SHARED_SECRET matters (see wpcc-trigger.php/wpcc-receiver.php's own doc comments) - this only adds a visible reason why nothing is happening, instead of a silent no-op an admin has no way to notice from the UI. Deliberately just a notice, not a hard admin_init redirect/deactivation - a site mid-setup (constant not added yet) shouldn't have this plugin fight the admin trying to configure it.
+	 * Show a setup notice without redirecting admins away from other tasks.
 	 */
 	function wpcc_admin_notice_missing_secret() { // NOSONAR php:S100 - WordPress Coding Standards mandate snake_case; matches every other function in this plugin
 		if ( wpcc_configured() ) {

@@ -62,7 +62,7 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		$output = ob_get_clean();
 
 		$this->assertStringContainsString( 'notice-warning', $output );
-		$this->assertStringContainsString( 'Settings > Critical CSS', $output );
+		$this->assertStringContainsString( 'Settings &gt; Critical CSS', $output );
 	}
 
 	public function test_admin_notice_is_hidden_for_a_user_without_the_capability() {
@@ -132,6 +132,41 @@ class WPCCMissingSecretTest extends WP_UnitTestCase {
 		$this->assertFalse( wpcc_configured() );
 		delete_option( 'wpcc_connection' );
 		$this->assertFalse( wpcc_configured() );
+	}
+
+	public function test_connection_post_and_reset_use_separate_nonce_fields() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		add_filter(
+			'wp_redirect',
+			static function ( $location ) {
+				// Stop the handler before exit so the next request can run.
+				throw new RuntimeException( esc_html( $location ) );
+			}
+		);
+		update_option( 'wpcc_connection', 'unreadable' );
+		set_transient( 'wpcc_probe', array( 'ok' => true ) );
+		$_POST['wpcc_url']    = 'https://example.test/generate';
+		$_POST['wpcc_key']    = 'short';
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'wpcc_connect' );
+		try {
+			wpcc_handle_connection();
+		} catch ( RuntimeException $redirect ) {
+			$this->assertStringContainsString( 'wpcc_result=invalid', $redirect->getMessage() );
+		} finally {
+			unset( $_POST['wpcc_url'], $_POST['wpcc_key'], $_REQUEST['_wpnonce'] );
+		}
+		$this->assertSame( 'unreadable', get_option( 'wpcc_connection' ) );
+		$_POST['wpcc_reset']           = '1';
+		$_REQUEST['_wpcc_reset_nonce'] = wp_create_nonce( 'wpcc_connect' );
+		try {
+			wpcc_handle_connection();
+		} catch ( RuntimeException $redirect ) {
+			$this->assertStringContainsString( 'wpcc_result=reset', $redirect->getMessage() );
+		} finally {
+			unset( $_POST['wpcc_reset'], $_REQUEST['_wpcc_reset_nonce'] );
+		}
+		$this->assertFalse( get_option( 'wpcc_connection' ) );
+		$this->assertFalse( get_transient( 'wpcc_probe' ) );
 	}
 
 	public function test_endpoint_validation() {
