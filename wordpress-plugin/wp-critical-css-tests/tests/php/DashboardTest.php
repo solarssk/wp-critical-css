@@ -264,6 +264,44 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		unset( $_GET['wpcc_group'] );
 	}
 
+	public function test_all_languages_pages_groups_and_matches_a_translation() {
+		$source = self::factory()->post->create( array( 'post_title' => 'Original' ) );
+		$child  = self::factory()->post->create( array( 'post_title' => 'TranslatedKeyword' ) );
+		$single = self::factory()->post->create( array( 'post_title' => 'Standalone' ) );
+		$this->assertSame( array( 5, 10, 15, 25 ), wpcc_sizes( false, 25 ) );
+		$this->assertSame( 25, wpcc_page_size( false, 25 ) );
+		$this->assertNull( wpcc_family_query( array( 'post_type' => 'post' ) ) );
+		// Supply the same join shape as WPML without installing a commercial plugin in CI.
+		add_filter(
+			'posts_join',
+			static function ( $join ) use ( $source, $child, $single ) {
+				global $wpdb;
+				return $join . " INNER JOIN (
+					SELECT $source AS element_id, 7 AS trid, NULL AS source_language_code, 'pl' AS language_code
+					UNION ALL SELECT $child, 7, 'pl', 'en'
+					UNION ALL SELECT $single, 8, NULL, 'en'
+				) wpml_translations ON wpml_translations.element_id = {$wpdb->posts}.ID ";
+			}
+		);
+		add_filter(
+			'wpml_element_trid',
+			static function () {
+				return 7;
+			}
+		);
+		$list = wpcc_overview_query( array(), 1, 1, 0, 'TranslatedKeyword', true );
+		$this->assertSame( 1, $list->found_posts );
+		$this->assertSame( array( $source, $child ), wp_list_pluck( $list->posts, 'ID' ) );
+		$this->assertSame( array( $child => true ), wpcc_child_rows( $list ) );
+		$this->assertSame( 'Article groups', wpcc_list_title( array(), $list ) );
+		$first  = wpcc_overview_query( array(), 1, 1, 0, '', true );
+		$second = wpcc_overview_query( array(), 1, 2, 0, '', true );
+		$this->assertSame( 2, $first->found_posts );
+		$this->assertSame( 3, count( $first->posts ) + count( $second->posts ) );
+		$this->assertSame( array(), wpcc_overview_query( array(), 1, 1, 0, 'NoSuchKeyword', true )->posts );
+		$this->assertFalse( has_filter( 'posts_clauses', 'wpcc_family_clauses' ) );
+	}
+
 	public function test_pagination_keeps_search_on_the_settings_screen() {
 		ob_start();
 		wpcc_pagination( 2, 57, add_query_arg( 's', 'news', wpcc_admin_url() ) );

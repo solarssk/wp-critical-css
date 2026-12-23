@@ -349,66 +349,78 @@ function wpcc_connected_dashboard() {
 			<?php endif; ?>
 		</section>
 		<?php
-		$size      = wpcc_page_size();
-		$languages = (array) apply_filters( 'wpml_active_languages', array(), 'skip_missing=0' );
-		$page_url  = add_query_arg( 's', rawurlencode( $search ), wpcc_admin_url() );
-		$back      = add_query_arg( 'paged', $page_num, add_query_arg( 'rows', $size, $page_url ) );
-		$group     = $languages ? wpcc_translation_ids() : array();
-		$list      = wpcc_overview_query( $group, $size, $page_num, $selected, $search );
-		$title     = $group ? __( 'Translations', 'wp-critical-css' ) : __( 'Posts and pages', 'wp-critical-css' );
+		wpcc_overview_table( $page_num, $search, $selected, $endpoint );
 		?>
-		<section class="wpcc-panel">
-			<header class="wpcc-toolbar">
-				<div class="wpcc-selection">
-					<label hidden><input type="checkbox" id="wpcc-all"><span class="screen-reader-text"><?php esc_html_e( 'Select all on this page', 'wp-critical-css' ); ?></span></label>
-					<h2><span class="dashicons dashicons-list-view" aria-hidden="true"></span><span><?php echo esc_html( $title ); ?><span class="wpcc-total"><?php echo esc_html( number_format_i18n( $list->found_posts ) ); ?></span></span></h2>
-					<span aria-live="polite" class="wpcc-count" data-label="<?php esc_attr_e( 'Selected', 'wp-critical-css' ); ?>"></span>
-				</div>
-				<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
-					<input type="hidden" name="page" value="wpcc">
-					<input type="hidden" name="rows" value="<?php echo esc_attr( $size ); ?>">
-					<input type="search" dir="auto" name="s" aria-label="<?php esc_attr_e( 'Search posts and pages', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Title or keyword', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
-					<button class="button"><?php esc_html_e( 'Search', 'wp-critical-css' ); ?></button>
-				</form>
-				<form class="wpcc-bulk" id="wpcc-batch" method="post" action="<?php echo esc_url( $endpoint ); ?>">
-					<?php wpcc_form_fields(); ?>
-					<select name="operation" aria-label="<?php esc_attr_e( 'Action for selected posts', 'wp-critical-css' ); ?>">
-						<option value="generate"><?php esc_html_e( 'Regenerate', 'wp-critical-css' ); ?></option>
-						<option value="exclude"><?php esc_html_e( 'Exclude', 'wp-critical-css' ); ?></option>
-						<option value="include"><?php esc_html_e( 'Include', 'wp-critical-css' ); ?></option>
-						<option value="clear"><?php esc_html_e( 'Clear stored CSS', 'wp-critical-css' ); ?></option>
-					</select>
-					<button class="button button-primary"><?php esc_html_e( 'Apply', 'wp-critical-css' ); ?></button>
-				</form>
-			</header>
-			<div class="wpcc-scroll">
-				<table class="widefat wpcc-posts<?php echo $group ? ' wpcc-translations' : ''; ?>">
-					<thead><tr>
-						<th><?php esc_html_e( 'Title', 'wp-critical-css' ); ?></th>
-						<th><?php esc_html_e( 'Status', 'wp-critical-css' ); ?></th>
-						<?php if ( $languages ) : ?>
-							<th class="wpcc-language"><?php esc_html_e( 'Language', 'wp-critical-css' ); ?></th>
-						<?php endif; ?>
-						<th><?php esc_html_e( 'Mobile', 'wp-critical-css' ); ?></th>
-						<th><?php esc_html_e( 'Desktop', 'wp-critical-css' ); ?></th>
-						<th><?php esc_html_e( 'Generated', 'wp-critical-css' ); ?></th>
-					</tr></thead>
-					<tbody>
-					<?php if ( ! $list->posts ) : ?>
-						<tr><td colspan="<?php echo $languages ? 6 : 5; ?>"><?php esc_html_e( 'No published posts or pages found.', 'wp-critical-css' ); ?></td></tr>
-					<?php endif; ?>
-					<?php wpcc_dashboard_rows( $list->posts, $selected, $languages, $group ? null : $back ); ?>
-					</tbody>
-				</table>
-			</div>
-			<?php if ( $group ) : ?>
-				<footer class="wpcc-pages"><a href="<?php echo esc_url( $back ); ?>"><?php esc_html_e( 'Back to posts and pages', 'wp-critical-css' ); ?></a></footer>
-			<?php else : ?>
-				<?php wpcc_pagination( $page_num, $list->found_posts, $page_url ); ?>
-			<?php endif; ?>
-		</section>
-
 	</div>
+	<?php
+}
+
+function wpcc_overview_table( $page_num, $search, $selected, $endpoint ) {
+	$languages = (array) apply_filters( 'wpml_active_languages', array(), 'skip_missing=0' );
+	$group     = $languages ? wpcc_translation_ids() : array();
+	$all       = $languages && 'all' === apply_filters( 'wpml_current_language', null );
+	$limit     = $all ? max( 1, intdiv( 50, count( $languages ) ) ) : 0;
+	$size      = wpcc_page_size( false, $limit );
+	$page_url  = add_query_arg( 's', rawurlencode( $search ), wpcc_admin_url() );
+	if ( $all ) {
+		$page_url = add_query_arg( 'lang', 'all', $page_url );
+	}
+	$back = add_query_arg( 'paged', $page_num, add_query_arg( 'rows', $size, $page_url ) );
+	$list = wpcc_overview_query( $group, $size, $page_num, $selected, $search, $all );
+	?>
+	<section class="wpcc-panel">
+		<header class="wpcc-toolbar">
+			<div class="wpcc-selection">
+				<label hidden><input type="checkbox" id="wpcc-all"><span class="screen-reader-text"><?php esc_html_e( 'Select all on this page', 'wp-critical-css' ); ?></span></label>
+				<h2><span class="dashicons dashicons-list-view" aria-hidden="true"></span><span><?php echo esc_html( wpcc_list_title( $group, $list ) ); ?><span class="wpcc-total"><?php echo esc_html( number_format_i18n( $list->found_posts ) ); ?></span></span></h2>
+				<span aria-live="polite" class="wpcc-count" data-label="<?php esc_attr_e( 'Selected', 'wp-critical-css' ); ?>"></span>
+			</div>
+			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
+				<input type="hidden" name="page" value="wpcc">
+				<input type="hidden" name="rows" value="<?php echo esc_attr( $size ); ?>">
+				<?php if ( $all ) : ?>
+					<input type="hidden" name="lang" value="all">
+				<?php endif; ?>
+				<input type="search" dir="auto" name="s" aria-label="<?php esc_attr_e( 'Search posts and pages', 'wp-critical-css' ); ?>" placeholder="<?php esc_attr_e( 'Title or keyword', 'wp-critical-css' ); ?>" value="<?php echo esc_attr( $search ); ?>">
+				<button class="button"><?php esc_html_e( 'Search', 'wp-critical-css' ); ?></button>
+			</form>
+			<form class="wpcc-bulk" id="wpcc-batch" method="post" action="<?php echo esc_url( $endpoint ); ?>">
+				<?php wpcc_form_fields(); ?>
+				<select name="operation" aria-label="<?php esc_attr_e( 'Action for selected posts', 'wp-critical-css' ); ?>">
+					<option value="generate"><?php esc_html_e( 'Regenerate', 'wp-critical-css' ); ?></option>
+					<option value="exclude"><?php esc_html_e( 'Exclude', 'wp-critical-css' ); ?></option>
+					<option value="include"><?php esc_html_e( 'Include', 'wp-critical-css' ); ?></option>
+					<option value="clear"><?php esc_html_e( 'Clear stored CSS', 'wp-critical-css' ); ?></option>
+				</select>
+				<button class="button button-primary"><?php esc_html_e( 'Apply', 'wp-critical-css' ); ?></button>
+			</form>
+		</header>
+		<div class="wpcc-scroll">
+			<table class="widefat wpcc-posts">
+				<thead><tr>
+					<th><?php esc_html_e( 'Title', 'wp-critical-css' ); ?></th>
+					<th><?php esc_html_e( 'Status', 'wp-critical-css' ); ?></th>
+					<?php if ( $languages ) : ?>
+						<th class="wpcc-language"><?php esc_html_e( 'Language', 'wp-critical-css' ); ?></th>
+					<?php endif; ?>
+					<th><?php esc_html_e( 'Mobile', 'wp-critical-css' ); ?></th>
+					<th><?php esc_html_e( 'Desktop', 'wp-critical-css' ); ?></th>
+					<th><?php esc_html_e( 'Generated', 'wp-critical-css' ); ?></th>
+				</tr></thead>
+				<tbody>
+				<?php if ( ! $list->posts ) : ?>
+					<tr><td colspan="<?php echo $languages ? 6 : 5; ?>"><?php esc_html_e( 'No published posts or pages found.', 'wp-critical-css' ); ?></td></tr>
+				<?php endif; ?>
+				<?php wpcc_dashboard_rows( $list, $selected, $languages, $group ? null : $back ); ?>
+				</tbody>
+			</table>
+		</div>
+		<?php if ( $group ) : ?>
+			<footer class="wpcc-pages"><a href="<?php echo esc_url( $back ); ?>"><?php esc_html_e( 'Back to posts and pages', 'wp-critical-css' ); ?></a></footer>
+		<?php else : ?>
+			<?php wpcc_pagination( $page_num, $list->found_posts, $page_url, false, $limit ); ?>
+		<?php endif; ?>
+	</section>
 	<?php
 }
 
@@ -423,19 +435,26 @@ function wpcc_elementor_saved( $document ) {
 
 add_action( 'elementor/document/after_save', 'wpcc_elementor_saved' );
 
-function wpcc_sizes( $log ) {
+function wpcc_sizes( $log, $limit = 0 ) {
+	if ( $limit ) {
+		return array_values( array_unique( array( min( 5, $limit ), min( 10, $limit ), min( 15, $limit ), $limit ) ) );
+	}
 	return $log ? array( 15, 25, 50 ) : array( 10, 15, 25, 50 );
 }
 
-function wpcc_page_size( $log = false ) {
-	$default = $log ? 15 : 25;
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination with an explicit allowlist.
-	$size = isset( $_GET['rows'] ) ? absint( $_GET['rows'] ) : $default;
-	return in_array( $size, wpcc_sizes( $log ), true ) ? $size : $default;
+function wpcc_default_size( $log ) {
+	return $log ? 15 : 25;
 }
 
-function wpcc_pagination( $page_num, $count, $page_url, $log = false ) {
-	$size  = wpcc_page_size( $log );
+function wpcc_page_size( $log = false, $limit = 0 ) {
+	$default = $limit ? $limit : wpcc_default_size( $log );
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only pagination with an explicit allowlist.
+	$size = isset( $_GET['rows'] ) ? absint( $_GET['rows'] ) : $default;
+	return in_array( $size, wpcc_sizes( $log, $limit ), true ) ? $size : $default;
+}
+
+function wpcc_pagination( $page_num, $count, $page_url, $log = false, $limit = 0 ) {
+	$size  = wpcc_page_size( $log, $limit );
 	$total = max( 1, (int) ceil( $count / $size ) );
 	$first = ( $page_num - 1 ) * $size + 1;
 	$last  = min( $page_num * $size, $count );
@@ -454,9 +473,9 @@ function wpcc_pagination( $page_num, $count, $page_url, $log = false ) {
 			<?php foreach ( $filters as $key => $value ) : ?>
 				<input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $value ); ?>">
 			<?php endforeach; ?>
-			<label for="wpcc-rows"><?php esc_html_e( 'Rows per page', 'wp-critical-css' ); ?></label>
+			<label for="wpcc-rows"><?php echo esc_html( $limit ? __( 'Groups per page', 'wp-critical-css' ) : __( 'Rows per page', 'wp-critical-css' ) ); ?></label>
 			<select name="rows" id="wpcc-rows">
-				<?php foreach ( wpcc_sizes( $log ) as $rows ) : ?>
+				<?php foreach ( wpcc_sizes( $log, $limit ) as $rows ) : ?>
 					<option value="<?php echo esc_attr( $rows ); ?>" <?php selected( $size, $rows ); ?>><?php echo esc_html( $rows ); ?></option>
 				<?php endforeach; ?>
 			</select>
@@ -541,28 +560,110 @@ function wpcc_translation_ids() {
 	return isset( $ids[ $id ] ) ? array_keys( $ids ) : array();
 }
 
-function wpcc_overview_query( $group, $size, $page_num, $selected, $search ) {
+function wpcc_list_title( $group, $list ) {
+	if ( $group ) {
+		return __( 'Translations', 'wp-critical-css' );
+	}
+	return $list->get( 'wpcc_families' ) ? __( 'Article groups', 'wp-critical-css' ) : __( 'Posts and pages', 'wp-critical-css' );
+}
+
+// Use WPML's existing join only for these two queries. Page the matching translation
+// groups first, then load their published members without splitting a group at a page break.
+function wpcc_family_clauses( $clauses, $query ) {
+	global $wpdb;
+	if ( ! $query->get( 'wpcc_family_query' ) || ! preg_match( '/\bwpml_translations\s+ON\b/i', $clauses['join'] ) ) {
+		return $clauses;
+	}
+	$query->set( 'wpcc_families', true );
+	$ids = $query->get( 'wpcc_family_ids' );
+	if ( ! $ids ) {
+		$clauses['fields']  = 'wpml_translations.trid AS ID';
+		$clauses['groupby'] = 'wpml_translations.trid';
+		$clauses['orderby'] = "MAX({$wpdb->posts}.post_modified) DESC, MAX({$wpdb->posts}.ID) DESC";
+	} else {
+		$numbers            = implode( ',', array_map( 'absint', $ids ) );
+		$clauses['where']  .= " AND wpml_translations.trid IN ($numbers)";
+		$clauses['orderby'] = "FIELD(wpml_translations.trid, $numbers), wpml_translations.source_language_code IS NOT NULL, wpml_translations.language_code";
+	}
+	return $clauses;
+}
+
+function wpcc_family_query( $args ) {
+	$args['wpcc_family_query'] = true;
+	$args['cache_results']     = false;
+	$args['fields']            = 'ids';
+	add_filter( 'posts_clauses', 'wpcc_family_clauses', 100, 2 );
+	try {
+		$index = new WP_Query( $args );
+		if ( ! $index->get( 'wpcc_families' ) ) {
+			return null;
+		}
+		if ( ! $index->posts ) {
+			return $index;
+		}
+		$args['fields']          = 'all';
+		$args['wpcc_family_ids'] = $index->posts;
+		$args['posts_per_page']  = 50;
+		$args['paged']           = 1;
+		$args['s']               = '';
+		$args['no_found_rows']   = true;
+		$list                    = new WP_Query( $args );
+		if ( ! $list->get( 'wpcc_families' ) ) {
+			return null;
+		}
+		$list->found_posts = $index->found_posts;
+		return $list;
+	} finally {
+		remove_filter( 'posts_clauses', 'wpcc_family_clauses', 100 );
+	}
+}
+
+function wpcc_overview_query( $group, $size, $page_num, $selected, $search, $all ) {
 	$args = array(
-		'post_type'   => array( 'post', 'page' ),
-		'post_status' => 'publish',
+		'post_type'           => array( 'post', 'page' ),
+		'post_status'         => 'publish',
+		'ignore_sticky_posts' => true,
 	);
 	if ( $group ) {
-		// WPML normally filters out the other languages. Restrict this view to the published family IDs.
-		$args['post__in']         = $group;
-		$args['orderby']          = 'post__in';
-		$args['suppress_filters'] = true;
-		$args['posts_per_page']   = 50;
-	} else {
-		$args['posts_per_page'] = $size;
-		$args['paged']          = $page_num;
-		$args['orderby']        = array(
-			'modified' => 'DESC',
-			'ID'       => 'DESC',
-		);
-		$args['p']              = $selected;
-		$args['s']              = $search;
+		$args['post__in']       = $group;
+		$args['orderby']        = 'post__in';
+		$args['posts_per_page'] = 50;
+		$previous               = apply_filters( 'wpml_current_language', null );
+		do_action( 'wpml_switch_language', 'all' );
+		try {
+			return new WP_Query( $args );
+		} finally {
+			do_action( 'wpml_switch_language', $previous );
+		}
+	}
+	$args['posts_per_page'] = $size;
+	$args['paged']          = $page_num;
+	$args['orderby']        = array(
+		'modified' => 'DESC',
+		'ID'       => 'DESC',
+	);
+	$args['p']              = $selected;
+	$args['s']              = $search;
+	if ( $all && ! $selected ) {
+		$families = wpcc_family_query( $args );
+		if ( $families ) {
+			return $families;
+		}
 	}
 	return new WP_Query( $args );
+}
+
+function wpcc_child_rows( $list ) {
+	$children = array();
+	$previous = null;
+	foreach ( $list->posts as $item ) {
+		$trid = apply_filters( 'wpml_element_trid', null, $item->ID, 'post_' . $item->post_type );
+		if ( $trid && $trid === $previous ) {
+			$children[ $item->ID ] = true;
+		}
+		$previous = $trid;
+	}
+	return $children;
 }
 
 function wpcc_language_cell( $item, $languages, $back ) {
@@ -593,12 +694,13 @@ function wpcc_language_cell( $item, $languages, $back ) {
 	<?php
 }
 
-function wpcc_dashboard_rows( $items, $selected, $languages, $back ) {
-	$labels = wpcc_state_labels();
-	foreach ( $items as $item ) {
+function wpcc_dashboard_rows( $list, $selected, $languages, $back ) {
+	$labels   = wpcc_state_labels();
+	$children = $list->get( 'wpcc_families' ) || ! $back ? wpcc_child_rows( $list ) : array();
+	foreach ( $list->posts as $item ) {
 		$row = wpcc_post_snapshot( $item->ID );
 		?>
-		<tr>
+		<tr class="<?php echo isset( $children[ $item->ID ] ) ? 'wpcc-child' : ''; ?>">
 			<td><label><input type="checkbox" name="items[]" form="wpcc-batch" value="<?php echo esc_attr( $item->ID ); ?>" <?php checked( $selected, $item->ID ); ?>>
 			<bdi><?php echo esc_html( '' === $item->post_title ? '#' . $item->ID : get_the_title( $item ) ); ?></bdi></label></td>
 			<td><span class="wpcc-state wpcc-<?php echo esc_attr( $row['state'] ); ?>"><?php echo esc_html( $labels[ $row['state'] ] ); ?></span>

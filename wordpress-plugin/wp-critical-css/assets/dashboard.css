@@ -97,7 +97,10 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 .wpcc-language bdi { vertical-align: middle; font-weight: 500; }
 
 .wpcc-language a:hover { text-decoration: underline; }
-.wpcc-translations tbody tr + tr label bdi { border-inline-start: 2px solid #c3c4c7; padding-inline-start: 10px; }
+.wpcc-posts .wpcc-child { background: #f7f9fa; }
+.wpcc .wpcc-child label { font-weight: 400; }
+.wpcc-child label::after { content: ""; flex: none; order: 1; width: 13px; height: 13px; margin-block-start: -8px; border-inline-start: 2px solid #8cabb1; border-block-end: 2px solid #8cabb1; border-end-start-radius: 5px; }
+.wpcc-child label bdi { order: 2; }
 .wpcc-language a { text-decoration: none; display: inline-flex; align-items: center; gap: 2px; min-height: 24px; }
 .wpcc .widefat thead th { padding-block: 7px; }
 .wpcc .widefat td { border-block-end: 1px solid #e8eaec; }
@@ -133,7 +136,7 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 	.wpcc .wpcc-posts tr:has(.wpcc-language)::before { content: ""; flex-basis: 100%; height: 0; margin-block: -3px; }
 	.wpcc .wpcc-posts tr:has(.wpcc-language) td:nth-child(2) { white-space: normal; text-align: start; }
 	.wpcc .wpcc-posts tr:has(.wpcc-language) .wpcc-caption:has(+ bdi) { font-size: 0; }
-	.wpcc-posts td:has(.wpcc-caption + bdi) .wpcc-caption::before { font: 14px/1 dashicons; vertical-align: middle; }
+	.wpcc-posts td:has(.wpcc-caption + bdi) .wpcc-caption::before { font: 14px/1 dashicons, sans-serif; vertical-align: middle; }
 	.wpcc-posts tr:has(.wpcc-language) td:nth-child(4) .wpcc-caption::before { content: "\f470"; }
 	.wpcc-posts tr:has(.wpcc-language) td:nth-child(5) .wpcc-caption::before { content: "\f472"; }
 	.wpcc .widefat tr td[colspan] { grid-column: 1/-1; }
