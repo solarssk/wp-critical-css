@@ -419,6 +419,17 @@ function wpcc_status_summary( $probe ) {
 	);
 }
 
+function wpcc_generated_time( $stamp ) {
+	if ( ! $stamp ) {
+		echo '—';
+		return;
+	}
+	?>
+	<bdi class="wpcc-full" dir="ltr"><?php echo esc_html( wp_date( 'Y-m-d H:i', $stamp ) ); ?></bdi>
+	<span class="wpcc-caption"><?php echo esc_html( wp_date( 'M j, H:i', $stamp ) ); ?></span>
+	<?php
+}
+
 function wpcc_dashboard_rows( $items, $selected ) {
 	$labels = wpcc_state_labels();
 	foreach ( $items as $item ) {
@@ -447,8 +458,7 @@ function wpcc_dashboard_rows( $items, $selected ) {
 			</td>
 			<td><span class="wpcc-caption"><?php esc_html_e( 'Mobile', 'wp-critical-css' ); ?></span><bdi dir="ltr"><?php echo esc_html( $row['mobile'] ? size_format( $row['mobile'], 1 ) : '—' ); ?></bdi></td>
 			<td><span class="wpcc-caption"><?php esc_html_e( 'Desktop', 'wp-critical-css' ); ?></span><bdi dir="ltr"><?php echo esc_html( $row['desktop'] ? size_format( $row['desktop'], 1 ) : '—' ); ?></bdi></td>
-			<td><bdi class="wpcc-full" dir="ltr"><?php echo esc_html( $row['stamp'] ? wp_date( 'Y-m-d H:i', $row['stamp'] ) : '—' ); ?></bdi>
-				<span class="wpcc-caption"><?php echo esc_html( $row['stamp'] ? wp_date( 'M j, H:i', $row['stamp'] ) : '—' ); ?></span></td>
+			<td><?php wpcc_generated_time( $row['stamp'] ); ?></td>
 		</tr>
 		<?php
 	}
