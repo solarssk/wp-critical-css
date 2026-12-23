@@ -446,6 +446,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		ob_start();
 		wpcc_diagnostics();
 		$html = ob_get_clean();
+		$this->assertSame( 4, substr_count( $html, 'class="dashicons dashicons-' ) );
 		$this->assertStringContainsString( 'Jobs are overdue', $html );
 		$this->assertStringContainsString( 'Access denied', $html );
 	}

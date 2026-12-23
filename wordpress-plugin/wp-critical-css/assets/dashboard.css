@@ -33,15 +33,17 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 .wrap.wpcc h2 { font-size: 16px; }
 .wpcc-actions, .wpcc-actions > div { justify-content: flex-end; }
 .wpcc-selection { display: flex; align-items: center; gap: 10px; }
-.wpcc-selection input[type=checkbox] { margin: 0; }
-.wpcc-total { margin-inline-start: 4px; color: var(--muted); font-size: 13px; font-weight: 400; }
+.wpcc-selection label:not([hidden]) { display: flex; align-items: center; }
+.wrap.wpcc #wpcc-all { margin: 0; }
+.wpcc-selection .wpcc-count:empty { display: none; }
+.wpcc-total { color: var(--muted); font-size: 13px; font-weight: 400; }
 .wpcc-toolbar.has-selection { background: #f0f8fa; }
 .wpcc-toolbar.has-selection h2, .wpcc .wpcc-toolbar form[hidden] { display: none; }
 .wpcc-toolbar .wpcc-count:not(:empty) { font-weight: 600; font-size: 14px; color: #155e6b; }
 .wrap.wpcc .wpcc-toolbar :is(.button, select, input[type=search]) { min-height: var(--primary); }
 .wrap.wpcc .wpcc-jump input { width: 64px; min-height: var(--control); margin: 0; text-align: center; }
 .wpcc-count, .wpcc-retention { color: var(--muted); font-size: 12px; }
-.wpcc-log-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.wpcc-log-title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
 .wpcc-pages, .wpcc-pages nav, .wpcc-pages form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .wpcc-panel .wpcc-pages { padding: 10px 16px; column-gap: 22px; color: var(--muted); }
 .wpcc-pages nav { margin-inline-start: auto; }
@@ -203,7 +205,7 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 .wpcc-cards .wpcc-panel { margin: 0; display: flex; flex-direction: column; }
 .wpcc-cards footer { margin-block-start: auto; }
 .wpcc-report { padding: 12px 16px; }
-.wpcc-heading { padding: 10px 16px; border-block-end: 1px solid var(--line); }
+.wpcc-heading { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-block-end: 1px solid var(--line); }
 .wrap.wpcc .wpcc-heading h2 { font-size: 15px; }
 .wrap.wpcc .wpcc-heading p { margin-block-start: 2px; font-size: 12px; }
 .wpcc :is(.wpcc-heading, .wpcc-setting, .wpcc-report) p { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 4px 0 0; }
@@ -241,9 +243,10 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 	.wpcc-report + footer > a:first-child { width: 100%; }
 }
 
-.wpcc-heading h2 { display: flex; align-items: center; gap: 8px; }
-.wpcc-heading .dashicons { color: #06738e; font-size: 18px; width: 18px; height: 18px; }
-.wpcc-heading:has(.dashicons) p { padding-inline-start: 26px; }
+.wpcc :is(.wpcc-heading, .wpcc-panel header) .dashicons { flex: none; color: #06738e; width: 1em; height: 1em; line-height: 1; }
+.wpcc .wpcc-heading .dashicons { font-size: 28px; }
+.wpcc-panel header h2 { display: flex; align-items: center; gap: 8px; }
+.wpcc-panel header .dashicons { font-size: 20px; }
 .wpcc-endpoint { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-block: 14px; }
 .wpcc-endpoint form { margin-inline-start: auto; }
 .wpcc-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 12px; margin: 0 0 12px; padding-block: 12px; border-block: 1px solid #eee; }

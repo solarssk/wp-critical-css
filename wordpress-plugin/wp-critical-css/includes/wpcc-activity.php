@@ -206,7 +206,7 @@ function wpcc_activity( $page_num, $search ) {
 	<section class="wpcc-panel wpcc-log">
 		<header>
 			<div class="wpcc-log-title">
-				<h2><?php esc_html_e( 'Activity log', 'wp-critical-css' ); ?></h2>
+				<h2><span class="dashicons dashicons-backup" aria-hidden="true"></span><?php esc_html_e( 'Activity log', 'wp-critical-css' ); ?></h2>
 				<span class="wpcc-retention"><?php esc_html_e( 'Last 7 days · Up to 500 events', 'wp-critical-css' ); ?></span>
 			</div>
 			<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">

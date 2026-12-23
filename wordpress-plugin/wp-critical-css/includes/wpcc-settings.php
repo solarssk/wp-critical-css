@@ -58,16 +58,14 @@ function wpcc_choice( $name, $value = null ) {
 	return 'scope' === $name ? $value : (int) $value;
 }
 
-function wpcc_card_title( $title, $intro, $icon = '' ) {
+function wpcc_card_title( $title, $intro, $icon ) {
 	?>
 	<div class="wpcc-heading">
-		<h2>
-			<?php if ( $icon ) : ?>
-				<span class="dashicons dashicons-<?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
-			<?php endif; ?>
-			<?php echo esc_html( $title ); ?>
-		</h2>
-		<p><?php echo esc_html( $intro ); ?></p>
+		<span class="dashicons dashicons-<?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
+		<div>
+			<h2><?php echo esc_html( $title ); ?></h2>
+			<p><?php echo esc_html( $intro ); ?></p>
+		</div>
 	</div>
 	<?php
 }
@@ -156,10 +154,10 @@ function wpcc_probe_advice( $probe ) {
 	return $errors[ $probe['code'] ] ?? __( 'Check the generator logs and reverse proxy for this HTTP status.', 'wp-critical-css' );
 }
 
-function wpcc_facts( $title, $intro, $rows ) {
+function wpcc_facts( $icon, $title, $intro, $rows ) {
 	?>
 	<section class="wpcc-panel">
-		<?php wpcc_card_title( $title, $intro ); ?>
+		<?php wpcc_card_title( $title, $intro, $icon ); ?>
 		<dl>
 			<?php foreach ( $rows as $name => $value ) : ?>
 				<div><dt><?php echo esc_html( $name ); ?></dt><dd><?php echo esc_html( $value ); ?></dd></div>
@@ -196,8 +194,9 @@ function wpcc_diagnostics() {
 	?>
 	<div class="wpcc-cards">
 		<?php
-		wpcc_facts( __( 'Generator', 'wp-critical-css' ), wpcc_probe_advice( $probe ), $queue );
+		wpcc_facts( 'admin-generic', __( 'Generator', 'wp-critical-css' ), wpcc_probe_advice( $probe ), $queue );
 		wpcc_facts(
+			'clock',
 			__( 'Scheduled jobs', 'wp-critical-css' ),
 			$late ? __( 'Jobs are overdue. Check the system scheduler or WP-Cron before retrying.', 'wp-critical-css' ) : __( 'WordPress schedules requests before the generator accepts them. This count includes retries.', 'wp-critical-css' ),
 			array(
@@ -209,6 +208,7 @@ function wpcc_diagnostics() {
 			)
 		);
 		wpcc_facts(
+			'performance',
 			__( 'Delivery limits', 'wp-critical-css' ),
 			__( 'Progress and delivery requests share the same write limit. Check Activity log for incomplete renders.', 'wp-critical-css' ),
 			array(
@@ -219,7 +219,7 @@ function wpcc_diagnostics() {
 				__( 'Credentials', 'wp-critical-css' ) => false === get_option( 'wpcc_connection', false ) ? 'wp-config.php' : __( 'Encrypted in WordPress', 'wp-critical-css' ),
 			)
 		);
-		wpcc_facts( __( 'Environment', 'wp-critical-css' ), __( 'Installed versions and integration checks for this site.', 'wp-critical-css' ), wpcc_environment() );
+		wpcc_facts( 'desktop', __( 'Environment', 'wp-critical-css' ), __( 'Installed versions and integration checks for this site.', 'wp-critical-css' ), wpcc_environment() );
 		?>
 	</div>
 	<?php

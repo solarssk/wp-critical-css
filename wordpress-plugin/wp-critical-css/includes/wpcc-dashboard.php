@@ -370,7 +370,7 @@ function wpcc_connected_dashboard() {
 			<header class="wpcc-toolbar">
 				<div class="wpcc-selection">
 					<label hidden><input type="checkbox" id="wpcc-all"><span class="screen-reader-text"><?php esc_html_e( 'Select all on this page', 'wp-critical-css' ); ?></span></label>
-					<h2><?php esc_html_e( 'Posts and pages', 'wp-critical-css' ); ?> <span class="wpcc-total"><?php echo esc_html( number_format_i18n( $list->found_posts ) ); ?></span></h2>
+					<h2><span class="dashicons dashicons-list-view" aria-hidden="true"></span><?php esc_html_e( 'Posts and pages', 'wp-critical-css' ); ?> <span class="wpcc-total"><?php echo esc_html( number_format_i18n( $list->found_posts ) ); ?></span></h2>
 					<span aria-live="polite" class="wpcc-count" data-label="<?php esc_attr_e( 'Selected', 'wp-critical-css' ); ?>"></span>
 				</div>
 				<form method="get" action="<?php echo esc_url( admin_url( 'options-general.php' ) ); ?>">
