@@ -59,7 +59,7 @@ Open **Settings → Critical CSS** to check the generator, review delivery statu
 
 ![Critical CSS dashboard with sample post statuses in WordPress 7.2](docs/images/panel1320.webp)
 
-[Connection](docs/images/connection1320.webp) · [Mobile connection](docs/images/connection390.webp) · [Activity log](docs/images/activity1320.webp) · [Error details](docs/images/details1320.webp) · [Mobile details](docs/images/details390.webp) · [Mobile activity log](docs/images/activity390.webp) · [Wide dashboard](docs/images/panel1920.webp) · [First setup](docs/images/setup1320.webp) · [Wide setup](docs/images/setup1920.webp) · [Mobile setup](docs/images/setup390.webp) · [Mobile dashboard](docs/images/panel390.webp) · [RTL dashboard](docs/images/panel-rtl1320.webp) · [Mobile RTL](docs/images/panel-rtl390.webp)
+[Connection](docs/images/connection1320.webp) · [Wide connection](docs/images/connection1920.webp) · [Mobile connection](docs/images/connection390.webp) · [Activity log](docs/images/activity1320.webp) · [Error details](docs/images/details1320.webp) · [Mobile details](docs/images/details390.webp) · [Mobile activity log](docs/images/activity390.webp) · [Wide dashboard](docs/images/panel1920.webp) · [First setup](docs/images/setup1320.webp) · [Wide setup](docs/images/setup1920.webp) · [Mobile setup](docs/images/setup390.webp) · [Mobile dashboard](docs/images/panel390.webp) · [RTL dashboard](docs/images/panel-rtl1320.webp) · [Mobile RTL](docs/images/panel-rtl390.webp)
 
 
 No account, no per-page limits, no third-party service touching your site's HTML.

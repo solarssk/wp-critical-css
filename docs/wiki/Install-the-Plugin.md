@@ -59,7 +59,7 @@ On upgrade from 0.2.x, the plugin automatically tracks pending WordPress cron jo
 
 Open **Settings → Critical CSS** with an administrator account or use the Settings link beside the activated plugin. The first visit shows the connection form unless file settings are already active.
 
-The setup guide and dashboard are centered in the space beside the admin menu. On small screens the settings stack in one column and buttons have larger touch targets. Action buttons follow the WordPress reading direction. They appear on the right in left-to-right interfaces and on the left in right-to-left interfaces.
+Setup, Overview, Activity log and Connection share the same width and margins beside the admin menu. The URL and secret appear side by side when space allows. On small screens the settings stack in one column and buttons have larger touch targets. Action buttons follow the WordPress reading direction. They appear on the right in left-to-right interfaces and on the left in right-to-left interfaces.
 
 **Check connection** tests the configured generator using its sibling /status endpoint. The queue reading expires after five minutes. Last delivery records the most recent receiver write since installing this version. Site Health also runs this check.
 

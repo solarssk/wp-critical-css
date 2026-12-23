@@ -127,12 +127,18 @@ function wpcc_connection_form() {
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php wp_nonce_field( 'wpcc_connect' ); ?>
 			<input type="hidden" name="action" value="wpcc_connect">
-			<label for="wpcc-url"><?php esc_html_e( 'Generator URL', 'wp-critical-css' ); ?></label>
-			<input type="url" id="wpcc-url" name="wpcc_url" dir="ltr" value="<?php echo esc_attr( wpcc_valid_endpoint( $url ) ? $url : '' ); ?>" required maxlength="1024" aria-describedby="wpcc-url-help">
-			<p id="wpcc-url-help"><?php esc_html_e( 'Use the final /generate URL. Use HTTPS outside your private network.', 'wp-critical-css' ); ?></p>
-			<label for="wpcc-key"><?php esc_html_e( 'Shared secret', 'wp-critical-css' ); ?></label>
-			<input type="password" id="wpcc-key" name="wpcc_key" dir="ltr" autocomplete="new-password" required minlength="16" maxlength="512" aria-describedby="wpcc-key-help">
-			<p id="wpcc-key-help"><?php esc_html_e( 'Enter the generator’s SHARED_SECRET each time you save. The stored secret is never displayed.', 'wp-critical-css' ); ?></p>
+			<div class="wpcc-fields">
+				<div>
+					<label for="wpcc-url"><?php esc_html_e( 'Generator URL', 'wp-critical-css' ); ?></label>
+					<input type="url" id="wpcc-url" name="wpcc_url" dir="ltr" value="<?php echo esc_attr( wpcc_valid_endpoint( $url ) ? $url : '' ); ?>" required maxlength="1024" aria-describedby="wpcc-url-help">
+					<p id="wpcc-url-help"><?php esc_html_e( 'Use the final /generate URL. Use HTTPS outside your private network.', 'wp-critical-css' ); ?></p>
+				</div>
+				<div>
+					<label for="wpcc-key"><?php esc_html_e( 'Shared secret', 'wp-critical-css' ); ?></label>
+					<input type="password" id="wpcc-key" name="wpcc_key" dir="ltr" autocomplete="new-password" required minlength="16" maxlength="512" aria-describedby="wpcc-key-help">
+					<p id="wpcc-key-help"><?php esc_html_e( 'Re-enter SHARED_SECRET to save. The saved secret stays hidden.', 'wp-critical-css' ); ?></p>
+				</div>
+			</div>
 			<footer class="wpcc-actions">
 				<?php if ( $stored ) : ?>
 					<button class="button" name="wpcc_reset" value="1" form="wpcc-reset"><?php echo defined( 'WPCC_SHARED_SECRET' ) ? esc_html__( 'Restore wp-config.php', 'wp-critical-css' ) : esc_html__( 'Disconnect', 'wp-critical-css' ); ?></button>
