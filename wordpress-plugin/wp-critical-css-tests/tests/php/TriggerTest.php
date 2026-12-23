@@ -167,7 +167,7 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 		$this->assertSame( WPCC_SHARED_SECRET, $captured['args']['headers']['X-WPCC-Secret'] );
 		$this->assertTrue( $captured['args']['blocking'] );
 		$this->assertSame( 0, $captured['args']['redirection'] );
-		$this->assertSame( 'queued', get_post_meta( $post_id, '_wpcc_state', true ) );
+		$this->assertSame( 'queued', wpcc_job( $post_id )[0] );
 
 		$body = json_decode( $captured['args']['body'], true );
 		$this->assertSame( get_permalink( $post_id ), $body['url'] );
@@ -248,6 +248,7 @@ class WPCCTriggerTest extends WP_UnitTestCase {
 			$this->assertSame( 'pl', $language );
 
 			$language = 'en';
+			wpcc_queue_post( $post_id );
 			do_action( 'wpcc_dispatch_webhook', $post_id );
 			$this->assertSame( array( home_url( '/en/article/' ), 'en' ), $sent[2] );
 			$this->assertCount( 4, $switches );

@@ -175,3 +175,7 @@ back to loading render-blocking, exactly as before it existed.
 The authenticated POST /status reports queue utilisation without rendering. WordPress distinguishes cron scheduling, retries, queue admission and receiver writes. Neither direction follows redirects with the shared header. The callback wpcc_css_stored runs after storage, with an integer post ID or a front-page option prefix. Partial writes preserve the other viewport for compatibility but do not enable stylesheet deferral.
 
 The dashboard uses WordPress admin-post, a nonce, manage_options and edit_post for individual changes. A cached Site Health probe shares the authenticated status request. Elementor document saves coalesce with normal publication events. WP Rocket receives a targeted URL purge after a delivery or local change when its API is available.
+
+## Job tracking and activity
+
+WordPress sends a post-scoped UUID in `request_id`. The service keeps the newest waiting ID per URL and snapshots it when rendering starts. A best-effort started notification and the final CSS or allowlisted failure code go to the configured authenticated receiver. The final message includes `duration_ms`. Progress notifications also count towards receiver limits. Sweeps have no ID and do not clear tracked jobs. Post metadata holds the phase and ID together so stale admission responses cannot recreate completed work. Static home CSS remains option-based. History uses separate non-autoloaded options with timestamped keys, capped at 500 events and seven days. It does not contain request bodies or URLs.

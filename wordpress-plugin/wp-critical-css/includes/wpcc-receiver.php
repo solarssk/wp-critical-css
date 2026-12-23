@@ -210,7 +210,20 @@ function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each 
 		return new WP_REST_Response( array( 'error' => 'too many requests' ), 429 );
 	}
 
-	$url             = esc_url_raw( (string) $request->get_param( 'url' ) );
+	$url      = esc_url_raw( (string) $request->get_param( 'url' ) );
+	$token    = $request->get_param( 'request_id' );
+	$duration = min( DAY_IN_SECONDS * 1000, absint( $request->get_param( 'duration_ms' ) ) );
+	$owner    = wpcc_callback_owner( $url, $token );
+	if ( false === $owner ) {
+		return new WP_REST_Response( array( 'status' => 'superseded' ), 200 );
+	}
+	if ( $owner && $token && true === $request->get_param( 'started' ) ) {
+		wpcc_started( $owner, $token );
+		return new WP_REST_Response( array( 'status' => 'recorded' ), 200 );
+	}
+	if ( $request->has_param( 'failure' ) ) {
+		return wpcc_render_failure( $owner, $token, $request->get_param( 'failure' ), $duration );
+	}
 	$raw_css_mobile  = (string) $request->get_param( 'css_mobile' );
 	$raw_css_desktop = (string) $request->get_param( 'css_desktop' );
 
@@ -251,8 +264,8 @@ function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each 
 	$front_page_prefix = wpcc_front_page_option_prefix( $url );
 	if ( '' !== $front_page_prefix ) {
 		wpcc_receiver_store_front_page_css( $css_mobile, $css_desktop, $front_page_prefix, $shared_plan );
-			wpcc_delivery_complete( $front_page_prefix, $css_mobile, $css_desktop );
-			wpcc_purge_url( $url );
+		wpcc_delivery_complete( $front_page_prefix, $css_mobile, $css_desktop, $owner, $duration, $token ?? '' );
+		wpcc_purge_url( $url );
 		return new WP_REST_Response(
 			array(
 				'status' => 'stored',
@@ -286,8 +299,8 @@ function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each 
 	}
 
 	wpcc_receiver_store_css( $post_id, $css_mobile, $css_desktop, $shared_plan );
-		wpcc_delivery_complete( (int) $post_id, $css_mobile, $css_desktop );
-		wpcc_purge_url( wpcc_webhook_permalink( $post_id ) );
+	wpcc_delivery_complete( (int) $post_id, $css_mobile, $css_desktop, $owner, $duration, $token ?? '' );
+	wpcc_purge_url( wpcc_webhook_permalink( $post_id ) );
 
 	return new WP_REST_Response(
 		array(
@@ -296,4 +309,49 @@ function wpcc_receive( WP_REST_Request $request ) { // NOSONAR php:S1142 - each 
 		),
 		200
 	);
+}
+
+// Sweeps and older generators have no request ID. Never let a sweep claim a
+// newer tracked job. The post ID is a hint, not authority to change the URL.
+function wpcc_callback_owner( $url, $token ) {
+	if ( null === $token ) {
+		if ( wpcc_front_page_option_prefix( $url ) ) {
+			$id = (int) get_option( 'page_on_front' );
+			return $id && wpcc_webhook_permalink( $id ) === $url ? $id : 0;
+		}
+		return $url ? url_to_postid( $url ) : 0;
+	}
+	if ( ! is_string( $token ) || ! $url ) {
+		return false;
+	}
+	$id = (int) $token;
+	if ( ! $id || ! wpcc_receiver_post_is_eligible( $id ) || wpcc_job( $id )[1] !== $token || wpcc_webhook_permalink( $id ) !== $url ) {
+		return false;
+	}
+	return $id;
+}
+
+function wpcc_render_failure( $id, $token, $reason, $duration ) {
+	if ( ! is_string( $reason ) || ! isset( wpcc_reasons()[ $reason ] ) ) {
+		return new WP_REST_Response( array( 'error' => 'invalid reason' ), 400 );
+	}
+	if ( $id && $token ) {
+		list( $phase, $active ) = wpcc_job( $id );
+		if ( $token !== $active || ! wpcc_transition( $id, $token, $phase, 'failed' ) ) {
+			return new WP_REST_Response( array( 'status' => 'superseded' ), 200 );
+		}
+		wpcc_cancel_events( $id, $token );
+		delete_post_meta( $id, '_wpcc_http_code' );
+	}
+	wpcc_event( $id, 'failed', $reason, $duration );
+	return new WP_REST_Response( array( 'status' => 'recorded' ), 200 );
+}
+
+function wpcc_started( $id, $token ) {
+	foreach ( array( 'sending', 'queued', 'retry' ) as $phase ) {
+		if ( wpcc_transition( $id, $token, $phase, 'running' ) ) {
+			wpcc_event( $id, 'running' );
+			return;
+		}
+	}
 }

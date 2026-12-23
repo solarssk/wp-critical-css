@@ -88,7 +88,7 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 .wpcc-state { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
 .wpcc-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #939ba3; }
 .wpcc-ready::before { background: #00855f; }
-.wpcc-queued::before, .wpcc-scheduled::before, .wpcc-sending::before { background: #087e99; }
+.wpcc-running::before, .wpcc-queued::before, .wpcc-scheduled::before, .wpcc-sending::before { background: #087e99; }
 .wpcc-retry::before, .wpcc-partial::before, .wpcc-overdue::before { background: #bd7300; }
 .wpcc-failed { color: #b32d2e; font-weight: 600; }
 .wpcc-failed::before { background: currentColor; }
@@ -142,4 +142,24 @@ body.settings_page_wpcc #wpcontent { padding-inline: clamp(24px, 2vw, 48px); }
 	.wpcc-panel header, .wpcc-panel .wpcc-actions, .wpcc summary { padding: 12px 16px; }
 	.wpcc-setup { padding: 20px 16px 0; }
 	.wpcc-setup li { column-gap: 4px; }
+}
+
+.wpcc-tabs { display: flex; gap: 24px; margin-block: 0 14px; border-block-end: 1px solid var(--line); }
+.wpcc-tabs a { padding-block: 8px; color: var(--muted); font-weight: 500; text-decoration: none; border-block-end: 2px solid transparent; }
+.wpcc-tabs a:hover, .wpcc-tabs [aria-current=page] { color: #06738e; border-color: currentColor; }
+.wpcc-log td { overflow-wrap: anywhere; }
+.wpcc-log td details { display: inline-block; vertical-align: middle; color: var(--muted); }
+.wpcc-log td details[open] { display: block; max-width: 42ch; }
+.wpcc-log td summary { padding: 2px 6px; font-size: 12px; font-weight: 400; color: #06738e; }
+.wpcc-log td details[open] summary { padding-inline: 0; }
+.wpcc-log .wpcc-actions { color: var(--muted); font-size: 12px; justify-content: space-between; }
+@media (max-width: 782px), (pointer: coarse) {
+	.wpcc-tabs a, .wpcc-log td summary { padding-block: 12px; }
+}
+@media (max-width: 680px) {
+	.wpcc-log header input[type=search] { flex-basis: 100%; max-width: none; }
+	.wpcc-log header select { flex: 1; }
+	.wpcc-log td:last-child:empty { display: none; }
+	.wpcc-log td form { text-align: end; }
+	.wpcc-log .widefat tr td:nth-child(4) { text-align: end; }
 }

@@ -62,12 +62,13 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 			}
 		);
 		wpcc_send_webhook( $id );
-		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 1 ) ) );
-		wpcc_send_webhook( $id, 1 );
-		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 2 ) ) );
-		wpcc_send_webhook( $id, 2 );
+		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 1, wpcc_job( $id )[1] ) ) );
+		wpcc_send_webhook( $id, 1, wpcc_job( $id )[1] );
+		$this->assertNotFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 2, wpcc_job( $id )[1] ) ) );
+		wpcc_send_webhook( $id, 2, wpcc_job( $id )[1] );
 		$this->assertSame( 'failed', wpcc_post_snapshot( $id )['state'] );
 		$code = 403;
+		wpcc_queue_post( $id );
 		wpcc_send_webhook( $id );
 		$this->assertSame( 'failed', wpcc_post_snapshot( $id )['state'] );
 		$this->assertSame( 403, (int) get_post_meta( $id, '_wpcc_http_code', true ) );
@@ -120,6 +121,7 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		update_option( 'show_on_front', 'page' );
 		update_option( 'page_on_front', $id );
 		wpcc_receiver_store_front_page_css( 'a{}', 'b{}' );
+		wpcc_delivery_complete( 'wpcc_front_page_css_', 'a{}', 'b{}', $id );
 		$this->assertSame( 'ready', wpcc_post_snapshot( $id )['state'] );
 		$this->assertTrue( wpcc_apply_action( $id, 'clear' ) );
 		$this->assertSame( 'missing', wpcc_post_snapshot( $id )['state'] );
@@ -180,7 +182,84 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		wpcc_send_webhook( $id );
 		$this->assertSame( 'retry', wpcc_post_snapshot( $id )['state'] );
 		wpcc_delivery_complete( $id, 'a{}', 'b{}' );
-		wpcc_send_webhook( $id, 1 );
+		wpcc_send_webhook( $id, 1, wpcc_job( $id )[1] );
 		$this->assertSame( '', get_post_meta( $id, '_wpcc_state', true ) );
+	}
+
+	public function test_activity_filters_and_safe_failure_report() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id      = self::factory()->post->create( array( 'post_title' => 'Activity example' ) );
+		$token   = wpcc_job( $id )[1];
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_header( 'X-WPCC-Secret', WPCC_SHARED_SECRET );
+		$request->set_param( 'url', get_permalink( $id ) );
+		$request->set_param( 'request_id', $token );
+		$request->set_param( 'started', true );
+		wpcc_transition( $id, $token, 'scheduled', 'sending' );
+		$this->assertSame( 200, wpcc_receive( $request )->get_status() );
+		$this->assertSame( 'running', wpcc_job( $id )[0] );
+		$request->set_param( 'started', false );
+		$request->set_param( 'duration_ms', 4200 );
+		$request->set_param( 'failure', 'sensitive body' );
+		$this->assertSame( 400, wpcc_receive( $request )->get_status() );
+		$request->set_param( 'failure', 'TIMEOUT' );
+		$this->assertSame( 200, wpcc_receive( $request )->get_status() );
+		$this->assertSame( 'failed', wpcc_job( $id )[0] );
+		$this->assertSame( 4200, wpcc_events()[0]['duration'] );
+		$_GET['tab']   = 'activity';
+		$_GET['event'] = 'failed';
+		$_GET['s']     = '#' . $id;
+		ob_start();
+		wpcc_dashboard();
+		$html = ob_get_clean();
+		unset( $_GET['tab'], $_GET['event'], $_GET['s'] );
+		$this->assertStringContainsString( 'Activity example', $html );
+		$this->assertStringContainsString( 'TIMEOUT', $html );
+		$this->assertStringContainsString( 'Retry', $html );
+		$this->assertStringNotContainsString( 'sensitive body', $html );
+		$this->assertStringNotContainsString( WPCC_SHARED_SECRET, $html );
+		wpcc_queue_post( $id );
+		$this->assertSame( 'superseded', wpcc_receive( $request )->get_data()['status'] );
+		$this->assertSame( 'scheduled', wpcc_job( $id )[0] );
+		wpcc_event( $id, 'partial', '', 1200 );
+		wpcc_event( $id, 'ready', '', 2400 );
+		ob_start();
+		wpcc_activity( 1, '' );
+		$this->assertStringContainsString( '33.3%', ob_get_clean() );
+	}
+
+	public function test_home_delivery_owns_the_retry_and_not_the_next_job() {
+		$id = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $id );
+		$token = wpcc_job( $id )[1];
+		wpcc_transition( $id, $token, 'scheduled', 'sending' );
+		wpcc_record_response( $id, 0, new WP_Error( 'timeout' ), $token );
+		$this->assertSame( 'retry', wpcc_job( $id )[0] );
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_header( 'X-WPCC-Secret', WPCC_SHARED_SECRET );
+		$request->set_param( 'url', get_permalink( $id ) );
+		$request->set_param( 'request_id', $token );
+		$request->set_param( 'css_mobile', 'a{}' );
+		$request->set_param( 'css_desktop', 'b{}' );
+		$this->assertSame( 'stored', wpcc_receive( $request )->get_data()['status'] );
+		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 1, $token ) ) );
+		wpcc_record_response( $id, 0, new WP_Error( 'timeout' ), $token );
+		$this->assertSame( 'ready', wpcc_post_snapshot( $id )['state'] );
+		wpcc_queue_post( $id );
+		update_post_meta( $id, '_wpcc_requested', get_option( 'wpcc_front_page_css_generated_at' ) );
+		$this->assertSame( 'scheduled', wpcc_post_snapshot( $id )['state'] );
+		wpcc_send_webhook( $id, 2, $token );
+		$this->assertSame( 'scheduled', wpcc_job( $id )[0] );
+		wp_schedule_single_event( time(), 'wpcc_dispatch_webhook', array( $id, 2 ) );
+		wpcc_change_post_css( $id, 'clear', get_permalink( $id ), 'wpcc_front_page_css_' );
+		$this->assertFalse( wp_next_scheduled( 'wpcc_dispatch_webhook', array( $id, 2 ) ) );
+	}
+
+	public function test_history_prunes_old_events() {
+		$key = 'wpcc_evt_' . ( time() - WEEK_IN_SECONDS - 1 );
+		add_option( $key, '{}' );
+		wpcc_trim_activity();
+		$this->assertFalse( get_option( $key ) );
 	}
 }

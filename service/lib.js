@@ -842,3 +842,10 @@ export function stripInapplicableMediaQueries(widthRange) {
 	};
 }
 stripInapplicableMediaQueries.postcss = true;
+
+// Never pass page text, exception messages or response bodies to the admin log.
+export function renderFailure(error) {
+	const code = error?.code;
+	if (['PAGE_FAILED', 'STYLESHEET_FAILED', 'UNRESOLVABLE_LINK', 'TOO_MANY_STYLESHEETS', 'CSS_TOO_LARGE', 'LAYOUT_TOO_LARGE', 'LOAD_DEADLINE'].includes(code)) return code;
+	return /timeout|timed out/i.test(error?.message ?? '') ? 'TIMEOUT' : 'RENDER_FAILED';
+}

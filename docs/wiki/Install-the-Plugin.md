@@ -64,3 +64,11 @@ The setup guide and dashboard are centered in the space beside the admin menu. O
 Select up to 15 published posts or pages and choose Regenerate, Exclude, Include or Clear stored CSS. The editor sidebar links to a preselected row. Exclusion stops automatic requests and inline output for that post. A sweep can still refresh the stored copy. Clearing is not permanent if a render is already running. A partial result keeps regular stylesheets blocking. No confirmation means the request is over an hour old without a matching delivery.
 
 The settings let you pause save-triggered generation, keep stylesheets blocking for strict CSP, or disable targeted WP Rocket purges. To keep specific styles blocking, enter up to 100 comma-separated WordPress stylesheet handles, such as `theme, forms`. Use the enqueue handle without the HTML ID suffix. Refresh the page cache after changing global settings. Elementor document saves use the same cron hook. WPML language codes appear next to titles. The list covers published posts and pages, not an index of latest posts without a page ID.
+
+## Activity log
+
+Open **Settings → Critical CSS → Activity log** as an administrator. Filter by event and page title or #ID. Expand a reason code for guidance. Retry submits a fresh job for the current published page. A previous failure remains in the history. Check the latest event before retrying.
+
+The success rate counts complete deliveries divided by complete, partial and failed outcomes over the past 24 hours. Intermediate retries are excluded. History covers at most 500 events over seven days. The label changes when the cap cuts the 24-hour window short. WordPress hides expired events immediately and removes them on writes and via WP-Cron. It stores IDs, timestamps, event types, predefined reasons or HTTP codes and render durations. Page titles come from WordPress when you open the log.
+
+The log refreshes every 15 seconds while visible. Overview refreshes while listed jobs are pending. Open details, focused rows and selected items pause updates. **Check connection** still refreshes the queue reading separately. Install both 0.3.0 components together. If the receiver cannot be reached, check the generator container logs for delivery errors.
