@@ -354,7 +354,10 @@ function wpcc_connected_dashboard() {
 				'post_status'    => 'publish',
 				'posts_per_page' => $size,
 				'paged'          => $page_num,
-				'orderby'        => array( 'modified' => 'DESC', 'ID' => 'DESC' ),
+				'orderby'        => array(
+					'modified' => 'DESC',
+					'ID'       => 'DESC',
+				),
 				'p'              => $selected,
 				's'              => $search,
 			)
