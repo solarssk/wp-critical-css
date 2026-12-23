@@ -4,7 +4,8 @@
  * Plugin Name:       WP Critical CSS
  * Plugin URI:        https://github.com/solarssk/wp-critical-css
  * Description:       Self-hosted critical CSS generator - inlines above-the-fold CSS per post and defers the rest, driven by a companion Node/Puppeteer service. Configure the connection in Settings > Critical CSS or wp-config.php - see the plugin's README before activating.
- * Version:           0.3.1
+ * Version:           0.3.2
+ * Update URI:        https://github.com/solarssk/wp-critical-css
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            solarssk
@@ -49,6 +50,7 @@ if ( ! function_exists( 'wpcc_admin_notice_missing_secret' ) ) {
 add_action( 'admin_notices', 'wpcc_admin_notice_missing_secret' );
 
 require_once __DIR__ . '/includes/wpcc-activity.php';
+require_once __DIR__ . '/includes/wpcc-updates.php';
 require_once __DIR__ . '/includes/wpcc-settings.php';
 require_once __DIR__ . '/includes/wpcc-dashboard.php';
 add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'wpcc_settings_link' );

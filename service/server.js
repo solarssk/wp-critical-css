@@ -466,7 +466,7 @@ app.post('/status', (req, res) => {
 		return res.status(403).json({ error: 'forbidden' });
 	}
 	res.set('Cache-Control', 'no-store');
-	res.json({ status: 'ok', queueLength: queue.length, capacity: MAX_QUEUE_LENGTH, processing: queue.processing });
+	res.json({ status: 'ok', version: packageInfo.version, queueLength: queue.length, capacity: MAX_QUEUE_LENGTH, processing: queue.processing });
 });
 
 app.post('/generate', (req, res) => {

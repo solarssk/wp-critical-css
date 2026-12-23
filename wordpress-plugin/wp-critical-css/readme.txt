@@ -4,7 +4,7 @@ Tags: performance, critical-css, page-speed, core-web-vitals, self-hosted
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.3.1
+Stable tag: 0.3.2
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -15,6 +15,12 @@ Self-hosted critical CSS generator: inlines above-the-fold CSS per post/page and
 WP Critical CSS generates first-screen styles on your own infrastructure and retains the full stylesheet for later loading. A real headless browser renders each URL and extracts the above-the-fold CSS for mobile and desktop viewports; this plugin stores that CSS per post/page (or, for the homepage, as site options - see below) and inlines it into `<style id="wpcc-critical-css">` on the matching request, deferring the theme's regular stylesheets via the standard `media="print"` + `onload` swap.
 
 This is **not distributed through the WordPress.org plugin directory** - it's installed manually from a GitHub Release zip (`Plugins > Add New Plugin > Upload Plugin` in wp-admin). See the [project README](https://github.com/solarssk/wp-critical-css) for the full architecture and [docs/DEPLOYMENT.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/DEPLOYMENT.md) for the deployment walkthrough, including the companion `critical-css-service` container this plugin talks to.
+
+= External services =
+
+Optional release checks are off by default. When enabled in Settings, WordPress requests public release information from api.github.com during plugin update checks. GitHub receives the server IP and a generic plugin user agent. The request contains no site URL, posts or generator credentials. See [GitHub terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) and [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+The generator runs on your infrastructure. It receives page URLs and the shared secret to generate CSS and report status.
 
 = Requirements =
 
@@ -41,6 +47,10 @@ It's a small, self-hosted companion to a specific Node/Puppeteer service (also i
 The REST route this plugin registers (`wpcc/v1/critical-css`) is how the companion service delivers generated CSS back to WordPress. The configured shared secret is the sole authentication gate on that route (checked with a timing-safe comparison); see [docs/SECURITY-CONTROLS.md](https://github.com/solarssk/wp-critical-css/blob/main/docs/SECURITY-CONTROLS.md) for the full threat model.
 
 == Changelog ==
+
+= 0.3.2 =
+* Enable optional GitHub release notifications in Settings and review changes in Plugins.
+* Check the generator version in Diagnostics and see when it differs from the plugin.
 
 = 0.3.1 =
 * WordPress admin notices appear above the logo during setup and on all dashboard tabs.

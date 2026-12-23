@@ -10,6 +10,12 @@
   (`wp-sitemap-posts-post-1.xml`), which the sweep's filter does not match, so
   the sweep finds no URLs with them; saving a post still regenerates it.
 
+## Paired upgrades
+
+Starting in 0.3.2, opt in to release checks under **Settings → Critical CSS → Settings**. The plugin reads public metadata from GitHub during WordPress update checks and leaves the download field empty. A published signature still needs verification. Keep deployment credentials outside WordPress.
+
+For unattended patch upgrades, require a successful release and matching signed ZIP and image revision. Record the previous image digest, plugin files and test post metadata. Wait for an idle queue, update the generator by digest, check authenticated status and then install the verified ZIP. Confirm fresh mobile and desktop CSS on a published page and its translations. On failure restore the previous pair and affected metadata, refresh cached HTML and check delivery before retrying.
+
 ## 1. Configure the generator
 
 Copy `.env.example` to `.env` and fill in:
