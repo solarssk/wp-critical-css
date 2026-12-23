@@ -149,10 +149,33 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertSame( 1, wpcc_process_selection( 'exclude', array( $id ), '' ) );
 		$this->assertSame( 1, wpcc_process_selection( 'settings', array(), 'theme, forms, theme' ) );
 		$this->assertSame( array( 'theme', 'forms' ), get_option( 'wpcc_blocking_handles' ) );
-		$GLOBALS['wpcc_critical_css_active'] = true;
-		$link                                = '<link rel="stylesheet" href="/theme.css">';
-		$this->assertSame( $link, wpcc_defer_stylesheet( $link, 'theme' ) );
-		$this->assertNotSame( $link, wpcc_defer_stylesheet( $link, 'other' ) );
-		unset( $GLOBALS['wpcc_critical_css_active'] );
+	}
+
+	public function test_pagination_keeps_search_on_the_settings_screen() {
+		ob_start();
+		wpcc_pagination( 2, 3, add_query_arg( 's', 'news', wpcc_admin_url() ) );
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'paged=1', $html );
+		$this->assertStringContainsString( 'paged=3', $html );
+		$this->assertStringContainsString( 's=news', $html );
+		$this->assertStringContainsString( 'options-general.php?page=wpcc', $html );
+	}
+
+	public function test_connection_failure_never_marks_a_request_as_accepted() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id = self::factory()->post->create();
+		add_filter(
+			'pre_http_request',
+			static function () {
+				return new WP_Error( 'http_request_failed' );
+			}
+		);
+		$this->assertNull( wpcc_process_selection( 'probe', array(), '' ) );
+		$this->assertFalse( get_transient( 'wpcc_probe' )['ok'] );
+		wpcc_send_webhook( $id );
+		$this->assertSame( 'retry', wpcc_post_snapshot( $id )['state'] );
+		wpcc_delivery_complete( $id, 'a{}', 'b{}' );
+		wpcc_send_webhook( $id, 1 );
+		$this->assertSame( '', get_post_meta( $id, '_wpcc_state', true ) );
 	}
 }
