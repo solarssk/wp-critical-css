@@ -186,6 +186,32 @@ function wpcc_handle_actions() {
 	exit;
 }
 
+// Compare the saved rules as a set. Ordering and whitespace do not change HTML.
+function wpcc_stylesheet_rules() {
+	$names = (array) get_option( 'wpcc_blocking_handles', array() );
+	sort( $names, SORT_STRING );
+	return array( (bool) get_option( 'wpcc_disable_defer' ), $names );
+}
+
+function wpcc_save_settings( $handles, $flags ) {
+	$before = wpcc_stylesheet_rules();
+	foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto' ) as $key ) {
+		update_option( 'wpcc_' . $key, $flags[ $key ] ?? 0 );
+	}
+	$names = array_filter( array_map( 'trim', explode( ',', $handles ) ) );
+	update_option( 'wpcc_blocking_handles', array_slice( array_unique( $names ), 0, 100 ) );
+	if ( $before === wpcc_stylesheet_rules() ) {
+		return 1;
+	}
+
+	// Any cached page may contain the old stylesheet tags. Purge once after both writes.
+	if ( get_option( 'wpcc_disable_purge' ) || ! function_exists( 'rocket_clean_domain' ) ) {
+		return 'manual';
+	}
+	rocket_clean_domain();
+	return 1;
+}
+
 function wpcc_process_selection( $operation, $ids, $handles, $flags = array() ) {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return 0;
@@ -195,12 +221,7 @@ function wpcc_process_selection( $operation, $ids, $handles, $flags = array() ) 
 		wpcc_probe();
 		$done = null;
 	} elseif ( 'settings' === $operation ) {
-		foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto' ) as $key ) {
-			update_option( 'wpcc_' . $key, $flags[ $key ] ?? 0 );
-		}
-		$names = array_filter( array_map( 'trim', explode( ',', $handles ) ) );
-		update_option( 'wpcc_blocking_handles', array_slice( array_unique( $names ), 0, 100 ) );
-		$done = 1;
+		$done = wpcc_save_settings( $handles, $flags );
 	} elseif ( count( $ids ) <= 15 ) {
 		foreach ( $ids as $post_id ) {
 			$done += (int) wpcc_apply_action( $post_id, $operation );
@@ -252,6 +273,18 @@ function wpcc_setup_guide() {
 	<?php
 }
 
+function wpcc_action_notice( $done ) {
+	?>
+	<?php if ( 'manual' === $done ) : ?>
+		<output><?php esc_html_e( 'Settings saved. Clear your page cache and any cached HTML on your CDN to apply the new stylesheet rules.', 'wp-critical-css' ); ?></output>
+	<?php elseif ( 0 === $done ) : ?>
+		<p role="alert"><?php esc_html_e( 'No changes applied. Check the selection, exclusions and generator configuration.', 'wp-critical-css' ); ?></p>
+	<?php elseif ( null !== $done ) : ?>
+		<output><?php echo esc_html__( 'Actions completed', 'wp-critical-css' ) . ' · ' . esc_html( $done ); ?></output>
+	<?php endif; ?>
+	<?php
+}
+
 function wpcc_dashboard() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
@@ -286,11 +319,7 @@ function wpcc_dashboard() {
 			return;
 		}
 		?>
-		<?php if ( 0 === $done ) : ?>
-			<p role="alert"><?php esc_html_e( 'No changes applied. Check the selection, exclusions and generator configuration.', 'wp-critical-css' ); ?></p>
-		<?php elseif ( null !== $done ) : ?>
-			<output><?php echo esc_html__( 'Actions completed', 'wp-critical-css' ) . ' · ' . esc_html( $done ); ?></output>
-		<?php endif; ?>
+		<?php wpcc_action_notice( $done ); ?>
 		<section class="wpcc-status">
 			<?php foreach ( $summary as $label => $value ) : ?>
 				<div><small><?php echo esc_html( $label ); ?></small><strong><bdi><?php echo esc_html( $value ); ?></bdi></strong></div>
@@ -364,7 +393,7 @@ function wpcc_dashboard() {
 						$options = array(
 							'disable_auto'  => __( 'Pause generation on publish and update', 'wp-critical-css' ),
 							'disable_defer' => __( 'Keep stylesheets blocking', 'wp-critical-css' ),
-							'disable_purge' => __( 'Disable WP Rocket URL purges', 'wp-critical-css' ),
+							'disable_purge' => __( 'Disable automatic WP Rocket cache clearing', 'wp-critical-css' ),
 						);
 						foreach ( $options as $key => $label ) :
 							?>
@@ -470,7 +499,10 @@ function wpcc_table_filters() {
 	$page_num = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
 	$search   = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 	$selected = isset( $_GET['wpcc_post'] ) ? absint( $_GET['wpcc_post'] ) : 0;
-	$done     = isset( $_GET['wpcc_done'] ) ? absint( $_GET['wpcc_done'] ) : null;
+	$done     = isset( $_GET['wpcc_done'] ) ? sanitize_key( wp_unslash( $_GET['wpcc_done'] ) ) : null;
+	if ( null !== $done && 'manual' !== $done ) {
+		$done = absint( $done );
+	}
 	// phpcs:enable WordPress.Security.NonceVerification.Recommended
 	return array( $page_num, $search, $selected, $done );
 }

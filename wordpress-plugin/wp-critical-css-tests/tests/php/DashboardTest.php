@@ -1,4 +1,11 @@
 <?php
+// Stand in for WP Rocket in the isolated WordPress test installation.
+if ( ! function_exists( 'rocket_clean_domain' ) ) {
+	function rocket_clean_domain() {
+		do_action( 'wpcc_test_domain_purge', wpcc_stylesheet_rules() );
+	}
+}
+
 class WPCCDashboardTest extends WP_UnitTestCase {
 	use WPCC_Configured_Secret;
 
@@ -156,6 +163,35 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 		$this->assertSame( 1, wpcc_process_selection( 'exclude', array( $id ), '' ) );
 		$this->assertSame( 1, wpcc_process_selection( 'settings', array(), 'theme, forms, theme' ) );
 		$this->assertSame( array( 'theme', 'forms' ), get_option( 'wpcc_blocking_handles' ) );
+	}
+
+	public function test_global_purge_only_after_stylesheet_rules_change() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$observed = array();
+		add_action(
+			'wpcc_test_domain_purge',
+			static function ( $rules ) use ( &$observed ) {
+				$observed[] = $rules;
+			}
+		);
+		wpcc_process_selection( 'settings', array(), '', array( 'disable_auto' => 1 ) );
+		$this->assertCount( 0, $observed );
+		$flags = array( 'disable_defer' => 1 );
+		wpcc_process_selection( 'settings', array(), 'theme, forms', $flags );
+		$this->assertSame( array( array( true, array( 'forms', 'theme' ) ) ), $observed );
+		wpcc_process_selection( 'settings', array(), 'forms,theme, forms', $flags );
+		$this->assertCount( 1, $observed );
+		wpcc_process_selection( 'settings', array(), 'theme, forms' );
+		wpcc_process_selection( 'settings', array(), '' );
+		$this->assertCount( 3, $observed );
+		$result = wpcc_process_selection( 'settings', array(), 'theme', array( 'disable_purge' => 1 ) );
+		$this->assertSame( 'manual', $result );
+		$this->assertCount( 3, $observed );
+		$_GET['wpcc_done'] = $result;
+		ob_start();
+		wpcc_dashboard();
+		unset( $_GET['wpcc_done'] );
+		$this->assertStringContainsString( 'Clear your page cache', ob_get_clean() );
 	}
 
 	public function test_pagination_keeps_search_on_the_settings_screen() {
