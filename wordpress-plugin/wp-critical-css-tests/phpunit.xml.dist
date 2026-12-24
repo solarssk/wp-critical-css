@@ -25,6 +25,7 @@
 			<file>./tests/php/InjectTest.php</file>
 			<file>./tests/php/AdminNoticeTest.php</file>
 			<file>./tests/php/DashboardTest.php</file>
+			<file>./tests/php/UpdatesTest.php</file>
 		</testsuite>
 	</testsuites>
 	<coverage>
