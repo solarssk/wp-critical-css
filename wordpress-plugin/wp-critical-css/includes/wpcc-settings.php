@@ -78,7 +78,7 @@ function wpcc_setting( $key, $label, $hint ) {
 		</div>
 		<?php if ( 'handles' === $key ) : ?>
 			<input id="wpcc-handles" aria-label="<?php echo esc_attr( $label ); ?>" type="text" name="wpcc_handles" aria-describedby="hint-handles" dir="ltr" placeholder="theme, forms" value="<?php echo esc_attr( implode( ', ', (array) get_option( 'wpcc_blocking_handles', array() ) ) ); ?>">
-		<?php elseif ( 0 === strpos( $key, 'disable_' ) ) : ?>
+		<?php elseif ( 'check_releases' === $key || 0 === strpos( $key, 'disable_' ) ) : ?>
 			<input class="wpcc-switch" type="checkbox" id="wpcc-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" aria-describedby="hint-<?php echo esc_attr( $key ); ?>" <?php checked( get_option( 'wpcc_' . $key ), 1 ); ?>>
 		<?php else : ?>
 			<select id="wpcc-<?php echo esc_attr( $key ); ?>" name="wpcc_<?php echo esc_attr( $key ); ?>" aria-describedby="hint-<?php echo esc_attr( $key ); ?>">
@@ -117,6 +117,13 @@ function wpcc_settings_panel( $done ) {
 			wpcc_setting( 'disable_purge', __( 'Disable WP Rocket cache clearing', 'wp-critical-css' ), __( 'Enable this if another tool clears the cache after delivery and rule changes.', 'wp-critical-css' ) );
 			?>
 		</section>
+		<section class="wpcc-panel">
+			<?php
+			wpcc_card_title( __( 'Updates', 'wp-critical-css' ), __( 'Update the generator before installing the matching plugin.', 'wp-critical-css' ), 'cloud' );
+			wpcc_setting( 'check_releases', __( 'Check GitHub for releases', 'wp-critical-css' ), __( 'Show new versions in Plugins and Diagnostics. GitHub receives the server IP during WordPress update checks. No automatic installation.', 'wp-critical-css' ) );
+			?>
+			<div class="wpcc-actions"><a href="https://github.com/solarssk/wp-critical-css/releases" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View release notes on GitHub', 'wp-critical-css' ); ?></a></div>
+		</section>
 		<footer class="wpcc-actions"><button class="button button-primary" name="operation" value="settings"><?php esc_html_e( 'Save settings', 'wp-critical-css' ); ?></button></footer>
 	</form>
 	<?php
@@ -137,12 +144,19 @@ function wpcc_cron_status() {
 	return array( $count, $late );
 }
 
+function wpcc_connected_advice( $probe ) {
+	if ( ! empty( $probe['version'] ) && wpcc_environment()['WP Critical CSS'] !== $probe['version'] ) {
+		return __( 'Versions differ. Update the older component to match before regenerating pages.', 'wp-critical-css' );
+	}
+	return $probe['length'] >= $probe['capacity'] ? __( 'Queue full. Wait for a slot before retrying.', 'wp-critical-css' ) : __( 'The generator answered. Regenerate a page in Overview to verify delivery back to WordPress.', 'wp-critical-css' );
+}
+
 function wpcc_probe_advice( $probe ) {
 	if ( ! $probe ) {
 		return __( 'Run Check connection for a fresh queue reading. Results expire after five minutes.', 'wp-critical-css' );
 	}
 	if ( $probe['ok'] ) {
-		return $probe['length'] >= $probe['capacity'] ? __( 'Queue full. Wait for a slot before retrying.', 'wp-critical-css' ) : __( 'The generator answered. Regenerate a page in Overview to verify delivery back to WordPress.', 'wp-critical-css' );
+		return wpcc_connected_advice( $probe );
 	}
 	$errors = array(
 		0   => __( 'No response. Check DNS, TLS and network access from WordPress.', 'wp-critical-css' ),
@@ -185,12 +199,14 @@ function wpcc_available( $active ) {
 }
 
 function wpcc_diagnostics() {
-	$probe                                       = wpcc_cached_probe();
-	$queue                                       = wpcc_status_summary( $probe );
-	$queue['HTTP /status']                       = empty( $probe['code'] ) ? '—' : $probe['code'];
-	$queue[ __( 'Checked', 'wp-critical-css' ) ] = $probe ? wp_date( 'Y-m-d H:i:s', $probe['time'] ) : '—';
-	list( $pending, $late )                      = wpcc_cron_status();
-	$external                                    = defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON;
+	$probe = wpcc_cached_probe();
+	$queue = wpcc_status_summary( $probe );
+	$queue[ __( 'Generator version', 'wp-critical-css' ) ] = empty( $probe['version'] ) ? __( 'Unknown', 'wp-critical-css' ) : $probe['version'];
+	$queue[ __( 'Latest release', 'wp-critical-css' ) ]    = wpcc_release_status();
+	$queue['HTTP /status']                                 = empty( $probe['code'] ) ? '—' : $probe['code'];
+	$queue[ __( 'Checked', 'wp-critical-css' ) ]           = $probe ? wp_date( 'Y-m-d H:i:s', $probe['time'] ) : '—';
+	list( $pending, $late )                                = wpcc_cron_status();
+	$external = defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON;
 	?>
 	<div class="wpcc-cards">
 		<?php

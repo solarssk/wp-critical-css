@@ -73,7 +73,9 @@ const endpoint = 'http://127.0.0.1:3939/status';
 assert.equal((await fetch(endpoint, { method: 'POST' })).status, 403);
 const status = await fetch(endpoint, { method: 'POST', headers: { 'X-WPCC-Secret': 'ci-e2e-test' } });
 assert.equal(status.status, 200);
-assert.equal((await status.json()).queueLength, 0);
+const info = await status.json();
+assert.equal(info.queueLength, 0);
+assert.equal(info.version, (await import('./package.json', { with: { type: 'json' } })).default.version);
 const response = await fetch('http://127.0.0.1:3939/generate', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', 'X-WPCC-Secret': 'ci-e2e-test' },

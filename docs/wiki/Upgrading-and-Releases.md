@@ -4,11 +4,17 @@
 
 **Only the latest tagged release is supported.** Deploy from a tagged release (`vX.Y.Z`), never from `main`. Every release publishes:
 
-- the container image to both registries, `ghcr.io/solarssk/wp-critical-css` and `docker.io/solarssk/wp-critical-css`, tagged `latest`, `X.Y.Z`, `X.Y` and a short commit hash;
+- the container image to both registries, `ghcr.io/solarssk/wp-critical-css` and `docker.io/solarssk/wp-critical-css`, tagged `latest`, `X.Y.Z` and `X.Y`;
 - the plugin zip, `wp-critical-css-X.Y.Z.zip`, signed from 0.2.7 on ([Install the Plugin](Install-the-Plugin#verify-the-download-optional));
 - an SBOM for the image, and release notes taken from the [changelog](https://github.com/solarssk/wp-critical-css/blob/main/CHANGELOG.md).
 
 The service and the plugin version together. When you upgrade one, upgrade the other.
+
+## Release notifications
+
+Enable **Settings → Critical CSS → Settings → Check GitHub for releases** and save. Use **Dashboard → Updates → Check again** to run a WordPress update check. Open **Plugins** for version details or **Diagnostics** for the latest release. Run **Check connection** to refresh the generator version. Older generators can return a healthy queue without reporting a version.
+
+Checks are optional. GitHub sees your server IP. Successful results are cached for 12 hours and unavailable results for 15 minutes. An update appears only for a newer stable tag with both a ZIP and a signature bundle. WordPress does not install an unchecked ZIP. Follow the upgrade steps below or use an external deployment job that verifies both artifacts.
 
 ## Upgrade
 

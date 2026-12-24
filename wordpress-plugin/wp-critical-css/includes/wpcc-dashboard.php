@@ -24,8 +24,8 @@ function wpcc_register_dashboard() {
 }
 
 function wpcc_dashboard_assets() {
-	wp_enqueue_script( 'wpcc-dashboard', plugins_url( 'assets/dashboard.js', dirname( __DIR__ ) . '/wp-critical-css.php' ), array(), '0.3.1', true );
-	wp_enqueue_style( 'wpcc-dashboard', plugins_url( 'assets/dashboard.css', dirname( __DIR__ ) . '/wp-critical-css.php' ), array(), '0.3.1' );
+	wp_enqueue_script( 'wpcc-dashboard', plugins_url( 'assets/dashboard.js', dirname( __DIR__ ) . '/wp-critical-css.php' ), array(), '0.3.2', true );
+	wp_enqueue_style( 'wpcc-dashboard', plugins_url( 'assets/dashboard.css', dirname( __DIR__ ) . '/wp-critical-css.php' ), array(), '0.3.2' );
 }
 
 add_action( 'admin_menu', 'wpcc_register_dashboard' );
@@ -57,6 +57,7 @@ function wpcc_probe( $candidate = null ) {
 		'ok'       => $valid,
 		'code'     => $code,
 		'length'   => $valid ? $data['queueLength'] : 0,
+		'version'  => $valid ? wpcc_stable_version( $data['version'] ?? '' ) : '',
 		'capacity' => $valid ? $data['capacity'] : 0,
 		'time'     => time(),
 		'elapsed'  => (int) round( ( microtime( true ) - $start ) * 1000 ),
@@ -199,7 +200,7 @@ function wpcc_handle_actions() {
 	$ids       = isset( $_POST['items'] ) ? array_unique( array_map( 'absint', (array) wp_unslash( $_POST['items'] ) ) ) : array();
 	$handles   = isset( $_POST['wpcc_handles'] ) ? sanitize_text_field( wp_unslash( $_POST['wpcc_handles'] ) ) : '';
 	$flags     = array();
-	foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto' ) as $key ) {
+	foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto', 'check_releases' ) as $key ) {
 		$flags[ $key ] = (int) isset( $_POST[ $key ] );
 	}
 	$flags['scope']   = isset( $_POST['wpcc_scope'] ) ? sanitize_key( wp_unslash( $_POST['wpcc_scope'] ) ) : 'all';
@@ -226,13 +227,16 @@ function wpcc_stylesheet_rules() {
 }
 
 function wpcc_save_settings( $handles, $flags ) {
+	if ( (bool) get_option( 'wpcc_check_releases' ) !== ! empty( $flags['check_releases'] ) ) {
+		delete_site_transient( 'update_plugins' );
+	}
 	$before = wpcc_stylesheet_rules();
 	foreach ( array( 'scope', 'delay', 'timeout' ) as $name ) {
 		if ( isset( $flags[ $name ] ) ) {
 			update_option( 'wpcc_' . $name, wpcc_choice( $name, $flags[ $name ] ) );
 		}
 	}
-	foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto' ) as $key ) {
+	foreach ( array( 'disable_purge', 'disable_defer', 'disable_auto', 'check_releases' ) as $key ) {
 		update_option( 'wpcc_' . $key, $flags[ $key ] ?? 0 );
 	}
 	$names = array_filter( array_map( 'trim', explode( ',', $handles ) ) );

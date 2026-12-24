@@ -32,11 +32,12 @@ class WPCCDashboardTest extends WP_UnitTestCase {
 			static function () {
 				return array(
 					'response' => array( 'code' => 200 ),
-					'body'     => '{"status":"ok","queueLength":3,"capacity":25}',
+					'body'     => '{"status":"ok","queueLength":3,"capacity":25,"version":"1.0.0"}',
 				);
 			}
 		);
 		$this->assertTrue( wpcc_probe()['ok'] );
+		$this->assertSame( '1.0.0', wpcc_cached_probe()['version'] );
 		$this->assertSame( 'good', wpcc_health_result()['status'] );
 		$this->assertArrayHasKey( 'wpcc_generator', wpcc_health_checks( array() )['async'] );
 		ob_start();
