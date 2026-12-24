@@ -144,15 +144,19 @@ function wpcc_cron_status() {
 	return array( $count, $late );
 }
 
+function wpcc_connected_advice( $probe ) {
+	if ( ! empty( $probe['version'] ) && wpcc_environment()['WP Critical CSS'] !== $probe['version'] ) {
+		return __( 'Versions differ. Update the older component to match before regenerating pages.', 'wp-critical-css' );
+	}
+	return $probe['length'] >= $probe['capacity'] ? __( 'Queue full. Wait for a slot before retrying.', 'wp-critical-css' ) : __( 'The generator answered. Regenerate a page in Overview to verify delivery back to WordPress.', 'wp-critical-css' );
+}
+
 function wpcc_probe_advice( $probe ) {
 	if ( ! $probe ) {
 		return __( 'Run Check connection for a fresh queue reading. Results expire after five minutes.', 'wp-critical-css' );
 	}
-	if ( ! empty( $probe['version'] ) && wpcc_environment()['WP Critical CSS'] !== $probe['version'] ) {
-		return __( 'Versions differ. Update the older component to match before regenerating pages.', 'wp-critical-css' );
-	}
 	if ( $probe['ok'] ) {
-		return $probe['length'] >= $probe['capacity'] ? __( 'Queue full. Wait for a slot before retrying.', 'wp-critical-css' ) : __( 'The generator answered. Regenerate a page in Overview to verify delivery back to WordPress.', 'wp-critical-css' );
+		return wpcc_connected_advice( $probe );
 	}
 	$errors = array(
 		0   => __( 'No response. Check DNS, TLS and network access from WordPress.', 'wp-critical-css' ),

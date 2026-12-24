@@ -81,6 +81,6 @@ class WPCCUpdatesTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( '', wpcc_latest_release() );
 		$this->assertSame( 'Release unavailable', wpcc_release_status() );
-		$this->assertStringContainsString( 'Versions differ', wpcc_probe_advice( array( 'version' => '0.1.0' ) ) );
+		$this->assertStringContainsString( 'Versions differ', wpcc_connected_advice( array( 'version' => '0.1.0' ) ) );
 	}
 }

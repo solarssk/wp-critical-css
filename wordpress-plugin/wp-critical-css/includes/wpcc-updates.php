@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // Use a fixed origin and canonical stable tags. Never follow URLs supplied in release metadata.
 function wpcc_stable_version( $version ) {
-	return is_string( $version ) && preg_match( '/^(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}$/D', $version ) ? $version : '';
+	return is_string( $version ) && preg_match( '/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/D', $version ) ? $version : '';
 }
 
 function wpcc_release_version( $release ) {
