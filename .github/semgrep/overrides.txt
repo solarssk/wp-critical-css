@@ -1,7 +1,7 @@
 # Security exceptions to Semgrep's upstream dependency ranges. Remove each
 # override once upstream accepts the patched line; regenerate with
 # bash scripts/update-semgrep.sh, then run the real scan.
-mcp==1.30.0
+mcp==2.4.1
 # Semgrep still imports LoggingHandler, removed in SDK 1.46.
 opentelemetry-api==1.45.2
 opentelemetry-sdk==1.45.2
